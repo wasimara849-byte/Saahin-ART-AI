@@ -2,9 +2,12 @@ package com.wasim.saahinai
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -27,8 +30,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var webView: WebView
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
-    private var isHandsFreeActive = false
-    private var isDirectListening = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,11 +55,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun requestAppPermissions() {
-        val perms = arrayOf(
+        val perms = mutableListOf(
             Manifest.permission.RECORD_AUDIO,
             Manifest.permission.CALL_PHONE,
-            Manifest.permission.READ_CONTACTS
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.CAMERA
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
         val needed = perms.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
@@ -71,13 +76,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (status == TextToSpeech.SUCCESS) {
             tts?.setLanguage(Locale("hi", "IN"))
             tts?.setPitch(1.12f)
-            tts?.setSpeechRate(1.0f)
             tts?.voices?.firstOrNull {
-                it.locale.language == "hi" && (
-                    it.name.contains("female", true) ||
-                    it.name.contains("hi-in-x-hie", true) ||
-                    it.name.contains("hi-in-x-hia", true)
-                )
+                it.locale.language == "hi" && (it.name.contains("female", true) || it.name.contains("hi-in-x-hie", true))
             }?.let { tts?.voice = it }
         }
     }
@@ -91,76 +91,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
-
-            override fun onError(error: Int) {
-                if (isHandsFreeActive) restartListening()
-                else {
-                    isDirectListening = false
-                    runJs("onVoiceStateChange(false)")
-                }
-            }
-
+            override fun onError(error: Int) { runJs("onVoiceStateChange(false)") }
             override fun onResults(results: Bundle?) {
-                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val spoken = matches?.firstOrNull() ?: ""
-                if (spoken.isNotEmpty()) {
-                    handleSpokenText(spoken)
-                }
-                if (isHandsFreeActive) restartListening()
-                else {
-                    isDirectListening = false
-                    runJs("onVoiceStateChange(false)")
-                }
+                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                runJs("onVoiceStateChange(false)")
+                if (spoken.isNotEmpty()) runJs("onVoiceInputReceived(${JSONObject.quote(spoken)})")
             }
-
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
     }
 
-    private fun handleSpokenText(text: String) {
-        val lower = text.lowercase(Locale.getDefault())
-        if (isDirectListening) {
-            isDirectListening = false
-            runJs("onVoiceInputReceived(${JSONObject.quote(text)})")
-            return
-        }
-        if (isHandsFreeActive) {
-            if (lower.contains("hey saahin") || lower.contains("saahin") || lower.contains("साहिन") || lower.contains("हे साहिन")) {
-                val wakeRegex = Regex("""(?i)(hey\s*saahin|saahin|हे\s*साहिन|साहिन)""")
-                val cleaned = text.replace(wakeRegex, "").trim()
-                if (cleaned.isEmpty()) {
-                    speakText("Ji boliye, main sun rahi hoon.")
-                    isDirectListening = true
-                } else {
-                    runJs("onVoiceInputReceived(${JSONObject.quote(cleaned)})")
-                }
-            }
-        }
-    }
-
-    private fun startListeningNow() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-        }
-        try {
-            speechRecognizer?.startListening(intent)
-        } catch (_: Exception) {}
-    }
-
-    private fun restartListening() {
-        webView.postDelayed({
-            if (isHandsFreeActive || isDirectListening) startListeningNow()
-        }, 400)
-    }
-
     private fun speakText(text: String) {
-        val codeRegex = Regex("""```[\s\S]*?```""")
-        val actionRegex = Regex("""\[ACTION:.*?\]""")
-        val clean = text.replace(codeRegex, "Code screen par likh diya hai.")
-            .replace(actionRegex, "")
+        val clean = text.replace(Regex("```[\\s\\S]*?```"), "Code screen par likh diya hai.")
+            .replace(Regex("\\[ACTION:.*?\\]"), "")
             .replace("*", "")
             .trim()
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_tts")
@@ -172,40 +116,60 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     inner class AndroidBridge {
         @JavascriptInterface
-        fun speak(text: String) {
-            runOnUiThread { speakText(text) }
+        fun syncSettings(apiKey: String, userInfo: String, allowedAppsJson: String) {
+            getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit()
+                .putString("api_key", apiKey)
+                .putString("user_info", userInfo)
+                .putString("allowed_apps", allowedAppsJson)
+                .apply()
         }
 
         @JavascriptInterface
-        fun stopSpeaking() {
-            runOnUiThread { tts?.stop() }
-        }
+        fun speak(text: String) { runOnUiThread { speakText(text) } }
 
         @JavascriptInterface
         fun startSingleVoice() {
             runOnUiThread {
                 tts?.stop()
-                isDirectListening = true
                 runJs("onVoiceStateChange(true)")
-                startListeningNow()
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                }
+                try { speechRecognizer?.startListening(intent) } catch (_: Exception) {}
             }
         }
 
         @JavascriptInterface
-        fun setHandsFree(enable: Boolean) {
+        fun setBackgroundWake(enable: Boolean) {
             runOnUiThread {
-                isHandsFreeActive = enable
-                if (enable) startListeningNow()
-                else speechRecognizer?.stopListening()
+                if (enable) {
+                    if (!Settings.canDrawOverlays(this@MainActivity)) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                        return@runOnUiThread
+                    }
+                    val serviceIntent = Intent(this@MainActivity, SaahinBackgroundService::class.java)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+                    else startService(serviceIntent)
+                } else {
+                    stopService(Intent(this@MainActivity, SaahinBackgroundService::class.java))
+                }
             }
+        }
+
+        @JavascriptInterface
+        fun toggleTorch(enable: Boolean) {
+            try {
+                val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                val camId = cm.cameraIdList.firstOrNull() ?: return
+                cm.setTorchMode(camId, enable)
+            } catch (_: Exception) {}
         }
 
         @JavascriptInterface
         fun getInstalledApps(): String {
             val pm = packageManager
-            val intent = Intent(Intent.ACTION_MAIN, null).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }
+            val intent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
             val apps = pm.queryIntentActivities(intent, 0)
             val arr = JSONArray()
             for (info in apps) {
@@ -228,11 +192,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         @JavascriptInterface
         fun makeCall(number: String) {
-            val numRegex = Regex("""[^0-9+]""")
-            val cleanNum = number.replace(numRegex, "")
+            val cleanNum = number.replace(Regex("[^0-9+]"), "")
             if (cleanNum.isNotEmpty()) {
-                val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$cleanNum"))
-                startActivity(intent)
+                startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:$cleanNum")))
             }
         }
 
