@@ -11,6 +11,7 @@
     <application
         android:allowBackup="true"
         android:label="Saahin AI"
+        android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar">
 
