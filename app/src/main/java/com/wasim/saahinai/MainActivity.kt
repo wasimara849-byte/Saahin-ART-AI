@@ -2,13 +2,17 @@ package com.wasim.saahinai
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -18,6 +22,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -102,6 +107,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         })
     }
 
+    private fun playWakeSound() {
+        try {
+            val mp = MediaPlayer.create(this, R.raw.wake_chime)
+            mp?.setOnCompletionListener { it.release() }
+            mp?.start()
+        } catch (_: Exception) {}
+    }
+
     private fun speakText(text: String) {
         val clean = text.replace(Regex("```[\\s\\S]*?```"), "Code screen par likh diya hai.")
             .replace(Regex("\\[ACTION:.*?\\]"), "")
@@ -131,6 +144,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         fun startSingleVoice() {
             runOnUiThread {
                 tts?.stop()
+                playWakeSound()
                 runJs("onVoiceStateChange(true)")
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -148,11 +162,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                         return@runOnUiThread
                     }
+                    playWakeSound()
                     val serviceIntent = Intent(this@MainActivity, SaahinBackgroundService::class.java)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
                     else startService(serviceIntent)
                 } else {
                     stopService(Intent(this@MainActivity, SaahinBackgroundService::class.java))
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun runInTermux(command: String) {
+            runOnUiThread {
+                val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cb.setPrimaryClip(ClipData.newPlainText("TermuxCmd", command))
+                val launch = packageManager.getLaunchIntentForPackage("com.termux")
+                if (launch != null) {
+                    Toast.makeText(this@MainActivity, "Code copied! Termux mein paste karein.", Toast.LENGTH_LONG).show()
+                    startActivity(launch)
+                } else {
+                    Toast.makeText(this@MainActivity, "Code clipboard mein copy ho gaya hai.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -164,6 +194,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val camId = cm.cameraIdList.firstOrNull() ?: return
                 cm.setTorchMode(camId, enable)
             } catch (_: Exception) {}
+        }
+
+        @JavascriptInterface
+        fun openSystemPanel(panel: String) {
+            val action = when (panel.uppercase()) {
+                "WIFI" -> Settings.ACTION_WIFI_SETTINGS
+                "BLUETOOTH" -> Settings.ACTION_BLUETOOTH_SETTINGS
+                "ALARM" -> AlarmClock.ACTION_SHOW_ALARMS
+                else -> Settings.ACTION_SETTINGS
+            }
+            startActivity(Intent(action))
         }
 
         @JavascriptInterface

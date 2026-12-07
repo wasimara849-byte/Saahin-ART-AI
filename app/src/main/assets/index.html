@@ -128,6 +128,8 @@
 
 <!-- Quick Prompt Chips -->
 <div class="chips-bar">
+  <div class="chip" onclick="if(window.AndroidBridge) AndroidBridge.openSystemPanel('WIFI')">📶 Wi-Fi Settings</div>
+  <div class="chip" onclick="if(window.AndroidBridge) AndroidBridge.openSystemPanel('ALARM')">⏰ Alarms</div>
   <div class="chip" onclick="quickAsk('Termux mein background Python server chalane ka code do')">💻 Termux Server Code</div>
   <div class="chip" onclick="quickAsk('Aaj ki top tech news search karke batao')">🌐 Live Tech News</div>
   <div class="chip" onclick="quickAsk('Flashlight on karo')">🔦 Flashlight ON</div>
@@ -315,11 +317,15 @@ function saveChats() { localStorage.setItem('saahin_chats', JSON.stringify(chats
 function formatMessage(text) {
   let html = text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
   html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (m, lang, code) => {
-    return `<pre><button class="copy-btn" onclick="copyCode(this)">Copy</button><code>${code}</code></pre>`;
+    return `<pre><button class="copy-btn" style="right:68px;" onclick="runTermuxCode(this)">▶ Termux</button><button class="copy-btn" onclick="copyCode(this)">Copy</button><code>${code}</code></pre>`;
   });
   return html.replace(/\n/g, '<br>');
 }
 
+function runTermuxCode(btn) {
+  const code = btn.parentElement.querySelector('code').innerText;
+  if (window.AndroidBridge) AndroidBridge.runInTermux(code);
+}
 function copyCode(btn) {
   const code = btn.nextElementSibling.innerText;
   navigator.clipboard.writeText(code);
