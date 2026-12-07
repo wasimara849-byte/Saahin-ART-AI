@@ -15,9 +15,9 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Generate Gradle Wrapper & Build Debug APK
+      - name: Accept Android SDK Licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+      - name: Build Debug APK
         run: |
           gradle wrapper --gradle-version 8.5
           chmod +x gradlew
