@@ -321,6 +321,8 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
             .replace(Regex("\\[ACTION:.*?\\]"), "")
             .replace("*", "")
             .trim()
+        val pitch = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getFloat("voice_pitch", 1.12f)
+        tts?.setPitch(pitch)
         val params = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "saahin_bg") }
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, params, "saahin_bg")
     }
