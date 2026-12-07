@@ -69,12 +69,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val result = tts?.setLanguage(Locale("hi", "IN"))
-            tts?.setPitch(1.12f) // Natural Female Tone
+            tts?.setLanguage(Locale("hi", "IN"))
+            tts?.setPitch(1.12f)
             tts?.setSpeechRate(1.0f)
-            // Try selecting female voice if available
             tts?.voices?.firstOrNull {
-                it.locale.language == "hi" && (it.name.contains("female", true) || it.name.contains("hi-in-x-hie", true) || it.name.contains("hi-in-x-hia", true))
+                it.locale.language == "hi" && (
+                    it.name.contains("female", true) ||
+                    it.name.contains("hi-in-x-hie", true) ||
+                    it.name.contains("hi-in-x-hia", true)
+                )
             }?.let { tts?.voice = it }
         }
     }
@@ -124,7 +127,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         if (isHandsFreeActive) {
             if (lower.contains("hey saahin") || lower.contains("saahin") || lower.contains("साहिन") || lower.contains("हे साहिन")) {
-                val cleaned = text.replace(Regex("(?i)(hey\s*saahin|saahin|हे\s*साहिन|साहिन)"), "").trim()
+                val wakeRegex = Regex("""(?i)(hey\s*saahin|saahin|हे\s*साहिन|साहिन)""")
+                val cleaned = text.replace(wakeRegex, "").trim()
                 if (cleaned.isEmpty()) {
                     speakText("Ji boliye, main sun rahi hoon.")
                     isDirectListening = true
@@ -153,8 +157,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun speakText(text: String) {
-        val clean = text.replace(Regex("```[\s\S]*?```"), "Code screen par likh diya hai.")
-            .replace(Regex("\[ACTION:.*?\]"), "")
+        val codeRegex = Regex("""```[\s\S]*?```""")
+        val actionRegex = Regex("""\[ACTION:.*?\]""")
+        val clean = text.replace(codeRegex, "Code screen par likh diya hai.")
+            .replace(actionRegex, "")
             .replace("*", "")
             .trim()
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_tts")
@@ -222,7 +228,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         @JavascriptInterface
         fun makeCall(number: String) {
-            val cleanNum = number.replace(Regex("[^0-9+]"), "")
+            val numRegex = Regex("""[^0-9+]""")
+            val cleanNum = number.replace(numRegex, "")
             if (cleanNum.isNotEmpty()) {
                 val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$cleanNum"))
                 startActivity(intent)
