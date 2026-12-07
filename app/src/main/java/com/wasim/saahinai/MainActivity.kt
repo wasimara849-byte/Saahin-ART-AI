@@ -9,9 +9,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
 import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -28,20 +30,31 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.util.Locale
+import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var webView: WebView
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var mediaRecorder: MediaRecorder? = null
+    private var isRecordingSample = false
+    private var isMicBusy = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         requestAppPermissions()
-        tts = TextToSpeech(this, this)
+        tts = TextToSpeech(this, this, "com.google.android.tts")
 
         webView = WebView(this)
         setContentView(webView)
@@ -55,8 +68,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         webView.loadUrl("file:///android_asset/index.html")
-
-        setupSpeechRecognizer()
     }
 
     private fun requestAppPermissions() {
@@ -79,32 +90,24 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.setLanguage(Locale("hi", "IN"))
-            tts?.setPitch(1.12f)
-            tts?.voices?.firstOrNull {
-                it.locale.language == "hi" && (it.name.contains("female", true) || it.name.contains("hi-in-x-hie", true))
-            }?.let { tts?.voice = it }
+            applyFemaleHindiVoice()
         }
     }
 
-    private fun setupSpeechRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) return
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onError(error: Int) { runJs("onVoiceStateChange(false)") }
-            override fun onResults(results: Bundle?) {
-                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                runJs("onVoiceStateChange(false)")
-                if (spoken.isNotEmpty()) runJs("onVoiceInputReceived(${JSONObject.quote(spoken)})")
-            }
-            override fun onPartialResults(partialResults: Bundle?) {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
+    private fun applyFemaleHindiVoice() {
+        tts?.setLanguage(Locale("hi", "IN"))
+        val pitch = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getFloat("voice_pitch", 1.22f)
+        tts?.setPitch(pitch)
+        val femaleVoice = tts?.voices?.firstOrNull { v ->
+            v.locale.language == "hi" && (
+                v.name.contains("female", true) ||
+                v.name.contains("hi-in-x-hia", true) ||
+                v.name.contains("hi-in-x-hic", true) ||
+                v.name.contains("hi-in-x-hie", true) ||
+                v.name.contains("hin-x-end", true)
+            )
+        }
+        if (femaleVoice != null) tts?.voice = femaleVoice
     }
 
     private fun playWakeSound() {
@@ -120,6 +123,60 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .replace(Regex("\\[ACTION:.*?\\]"), "")
             .replace("*", "")
             .trim()
+
+        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+        val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
+        val voiceId = prefs.getString("eleven_voice_id", "PStJ2DzQnh8zxG5PDf1s")?.trim().let { if (it.isNullOrEmpty()) "PStJ2DzQnh8zxG5PDf1s" else it }
+
+        if (elKey.isNotEmpty()) {
+            thread {
+                try {
+                    val url = URL("https://api.elevenlabs.io/v1/text-to-speech/$voiceId")
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        setRequestProperty("xi-api-key", elKey)
+                        setRequestProperty("Content-Type", "application/json")
+                        setRequestProperty("Accept", "audio/mpeg")
+                        doOutput = true
+                    }
+                    val body = JSONObject().apply {
+                        put("text", clean)
+                        put("model_id", "eleven_turbo_v2_5")
+                        put("voice_settings", JSONObject().put("stability", 0.45).put("similarity_boost", 0.85))
+                    }
+                    OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
+
+                    if (conn.responseCode in 200..299) {
+                        val tempMp3 = File(cacheDir, "saahin_clone_fg.mp3")
+                        FileOutputStream(tempMp3).use { out -> conn.inputStream.copyTo(out) }
+                        runOnUiThread {
+                            try {
+                                mediaPlayer?.release()
+                                mediaPlayer = MediaPlayer().apply {
+                                    setDataSource(tempMp3.absolutePath)
+                                    prepare()
+                                    start()
+                                }
+                            } catch (_: Exception) { fallbackSpeak(clean) }
+                        }
+                    } else {
+                        val err = conn.errorStream?.bufferedReader()?.readText() ?: "Voice Error"
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "ElevenLabs: $err", Toast.LENGTH_SHORT).show()
+                            fallbackSpeak(clean)
+                        }
+                    }
+                } catch (_: Exception) {
+                    runOnUiThread { fallbackSpeak(clean) }
+                }
+            }
+        } else {
+            fallbackSpeak(clean)
+        }
+    }
+
+    private fun fallbackSpeak(clean: String) {
+        applyFemaleHindiVoice()
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_tts")
     }
 
@@ -129,12 +186,50 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     inner class AndroidBridge {
         @JavascriptInterface
-        fun syncSettings(apiKey: String, userInfo: String, allowedAppsJson: String) {
+        fun setVoicePitch(pitch: Float) {
+            getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit().putFloat("voice_pitch", pitch).apply()
+            runOnUiThread { applyFemaleHindiVoice() }
+        }
+
+        @JavascriptInterface
+        fun syncSettings(apiKey: String, userInfo: String, allowedAppsJson: String, elevenKey: String, elevenVoiceId: String) {
             getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit()
                 .putString("api_key", apiKey)
                 .putString("user_info", userInfo)
                 .putString("allowed_apps", allowedAppsJson)
+                .putString("eleven_key", elevenKey)
+                .putString("eleven_voice_id", elevenVoiceId)
                 .apply()
+        }
+
+        @JavascriptInterface
+        fun toggleSampleRecording(): String {
+            return try {
+                if (!isRecordingSample) {
+                    val outFile = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "My_Voice_Clone_Sample.m4a")
+                    mediaRecorder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this@MainActivity) else @Suppress("DEPRECATION") MediaRecorder()).apply {
+                        setAudioSource(MediaRecorder.AudioSource.MIC)
+                        setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                        setAudioSamplingRate(44100)
+                        setAudioEncodingBitRate(128000)
+                        setOutputFile(outFile.absolutePath)
+                        prepare()
+                        start()
+                    }
+                    isRecordingSample = true
+                    "RECORDING"
+                } else {
+                    mediaRecorder?.stop()
+                    mediaRecorder?.release()
+                    mediaRecorder = null
+                    isRecordingSample = false
+                    "SAVED"
+                }
+            } catch (e: Exception) {
+                isRecordingSample = false
+                "ERROR: ${e.message}"
+            }
         }
 
         @JavascriptInterface
@@ -143,14 +238,53 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun startSingleVoice() {
             runOnUiThread {
+                if (isMicBusy) {
+                    speechRecognizer?.cancel()
+                    isMicBusy = false
+                    SaahinBackgroundService.isPausedByForeground = false
+                    runJs("onVoiceStateChange(false)")
+                    return@runOnUiThread
+                }
+                isMicBusy = true
+                SaahinBackgroundService.isPausedByForeground = true
                 tts?.stop()
+                mediaPlayer?.stop()
                 playWakeSound()
                 runJs("onVoiceStateChange(true)")
+
+                speechRecognizer?.destroy()
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this@MainActivity)
+                speechRecognizer?.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {}
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onError(error: Int) {
+                        isMicBusy = false
+                        SaahinBackgroundService.isPausedByForeground = false
+                        runJs("onVoiceStateChange(false)")
+                    }
+                    override fun onResults(results: Bundle?) {
+                        isMicBusy = false
+                        SaahinBackgroundService.isPausedByForeground = false
+                        runJs("onVoiceStateChange(false)")
+                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                        if (spoken.isNotEmpty()) runJs("onVoiceInputReceived(${JSONObject.quote(spoken)})")
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) {}
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
                 }
-                try { speechRecognizer?.startListening(intent) } catch (_: Exception) {}
+                try { speechRecognizer?.startListening(intent) } catch (_: Exception) {
+                    isMicBusy = false
+                    SaahinBackgroundService.isPausedByForeground = false
+                    runJs("onVoiceStateChange(false)")
+                }
             }
         }
 
@@ -169,6 +303,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 } else {
                     stopService(Intent(this@MainActivity, SaahinBackgroundService::class.java))
                 }
+            }
+        }
+
+        @JavascriptInterface
+        fun playYouTube(query: String) {
+            SaahinAccessibilityService.pendingAutoPlayYouTube = true
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            val ytIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
+                setPackage("com.google.android.youtube")
+            }
+            try { startActivity(ytIntent) }
+            catch (_: Exception) {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")))
             }
         }
 
@@ -252,6 +399,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         tts?.shutdown()
+        mediaPlayer?.release()
+        mediaRecorder?.release()
         speechRecognizer?.destroy()
         super.onDestroy()
     }

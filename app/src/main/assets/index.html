@@ -67,10 +67,11 @@
   .chip:active { border-color: var(--accent); color: var(--accent); }
 
   /* Input Dock & Cyan Voice Ball */
-  .input-bar { padding: 10px 14px 14px; background: var(--bg-card); backdrop-filter: blur(16px); border-top: 1px solid var(--border-col); display: flex; align-items: center; gap: 10px; }
-  .text-input { flex: 1; background: rgba(128,128,128,0.1); border: 1px solid var(--border-col); color: var(--text-main); padding: 12px 16px; border-radius: 99px; font-size: 14px; outline: none; }
-  .text-input:focus { border-color: var(--accent); }
-  .send-btn { background: rgba(128,128,128,0.12); border: 1px solid var(--border-col); color: var(--text-main); width: 44px; height: 44px; border-radius: 50%; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .input-bar { padding: 10px 14px 16px; background: var(--bg-card); backdrop-filter: blur(16px); border-top: 1px solid var(--border-col); display: flex; align-items: center; gap: 16px; }
+  .input-pill { flex: 1; display: flex; align-items: center; background: rgba(128,128,128,0.1); border: 1px solid var(--border-col); border-radius: 99px; padding: 4px 6px 4px 14px; }
+  .input-pill:focus-within { border-color: var(--accent); }
+  .text-input { flex: 1; background: transparent; border: none; color: var(--text-main); padding: 8px 6px; font-size: 14px; outline: none; }
+  .send-btn { background: var(--accent); border: none; color: #000; font-weight: bold; width: 36px; height: 36px; border-radius: 50%; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .cyan-ball { width: 50px; height: 50px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #a5f3fc, #00bcd4); border: none; box-shadow: 0 0 20px var(--accent-glow); color: #000; font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: transform 0.2s; }
   .cyan-ball.listening { animation: ripplePulse 1.1s infinite; background: radial-gradient(circle, #fb7185, #e11d48); box-shadow: 0 0 26px rgba(225, 29, 72, 0.85); color: #fff; }
   @keyframes ripplePulse { 0% { transform: scale(1); } 50% { transform: scale(1.14); } 100% { transform: scale(1); } }
@@ -99,7 +100,7 @@
       </svg>
     </div>
     <div class="title-wrap">
-      <h1>Saahin AI <span style="font-size:10px; color:var(--accent); border:1px solid var(--accent); padding:1px 5px; border-radius:4px;">v1.0.1</span></h1>
+      <h1>Saahin AI <span style="font-size:10px; color:var(--accent); border:1px solid var(--accent); padding:1px 5px; border-radius:4px;">v1.0.2</span></h1>
       <div class="status-badge"><span class="status-dot"></span>Online • Google Search Active</div>
     </div>
   </div>
@@ -138,8 +139,10 @@
 
 <!-- Bottom Input + Cyan Voice Ball -->
 <div class="input-bar">
-  <input type="text" id="userInput" class="text-input" placeholder="Saahin se kuchh bhi poochhein..." onkeypress="if(event.key==='Enter') sendMessage()">
-  <button class="send-btn" onclick="sendMessage()">➤</button>
+  <div class="input-pill">
+    <input type="text" id="userInput" class="text-input" placeholder="Saahin se poochhein..." onkeypress="if(event.key==='Enter') sendMessage()">
+    <button class="send-btn" onclick="sendMessage()">➤</button>
+  </div>
   <button id="cyanBall" class="cyan-ball" onclick="triggerVoiceBall()">🎙️</button>
 </div>
 
@@ -398,7 +401,7 @@ Rules:
 3. Tum Termux, Linux aur coding ke expert ho. User jo bhi code maange, bina mana kiye poora code markdown block mein do.
 4. User ke baare mein jaankari: ${userInfo}
 5. Allowed Apps jinhe tum khol sakte ho: ${allowedList}
-6. Actions: [ACTION:OPEN_APP|package_name], [ACTION:CALL|phone_number], [ACTION:CLICK|button_text], [ACTION:TORCH|ON] ya [ACTION:TORCH|OFF]`;
+6. Actions: [ACTION:PLAY_YOUTUBE|search_query], [ACTION:OPEN_APP|package_name], [ACTION:CALL|phone_number], [ACTION:CLICK|button_text], [ACTION:TORCH|ON] ya [ACTION:TORCH|OFF]`;
 
   const contents = chat.messages.slice(-10).map(m => ({
     role: m.role === 'user' ? 'user' : 'model',
@@ -452,7 +455,8 @@ function handleActionTag(reply) {
   const match = reply.match(/\[ACTION:(.*?)\]/);
   if (!match || !window.AndroidBridge) return;
   const [cmd, param] = match[1].split('|');
-  if (cmd === 'OPEN_APP') AndroidBridge.openApp(param.trim());
+  if (cmd === 'PLAY_YOUTUBE') AndroidBridge.playYouTube(param.trim());
+  else if (cmd === 'OPEN_APP') AndroidBridge.openApp(param.trim());
   else if (cmd === 'CALL') AndroidBridge.makeCall(param.trim());
   else if (cmd === 'CLICK') AndroidBridge.clickOnScreen(param.trim());
   else if (cmd === 'TORCH') AndroidBridge.toggleTorch(param.trim().toUpperCase() === 'ON');
