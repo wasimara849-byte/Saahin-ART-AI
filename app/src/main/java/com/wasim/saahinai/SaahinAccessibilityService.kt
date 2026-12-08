@@ -16,6 +16,7 @@ class SaahinAccessibilityService : AccessibilityService() {
         var instance: SaahinAccessibilityService? = null
         var pendingSearchQuery: String = ""
         var pendingShouldPlay: Boolean = false
+        var pendingPostActions: List<String> = emptyList()
         var targetPackage: String = ""
         private var stage = 0
         private var attempts = 0
@@ -28,14 +29,33 @@ class SaahinAccessibilityService : AccessibilityService() {
         instance = this
     }
 
-    fun startAutomation(pkg: String, query: String, shouldPlay: Boolean, skipSearchStep: Boolean = false) {
+    private fun getActiveAppRoot(): AccessibilityNodeInfo? {
+        // Ignore our own overlay window and pick the active app window (YouTube, Instagram, Chrome, etc.)
+        for (win in windows) {
+            val r = win.root ?: continue
+            val pkg = r.packageName?.toString() ?: ""
+            if (pkg != packageName && pkg != "com.android.systemui" && r.childCount > 0) {
+                return r
+            }
+        }
+        return rootInActiveWindow
+    }
+
+    fun startAutomation(
+        pkg: String,
+        query: String,
+        shouldPlay: Boolean,
+        skipSearchStep: Boolean = false,
+        postActions: List<String> = emptyList()
+    ) {
         targetPackage = pkg
         pendingSearchQuery = query
         pendingShouldPlay = shouldPlay
+        pendingPostActions = postActions
         stage = if (skipSearchStep) 3 else 1
         attempts = 0
         handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ runAutomationStep() }, 1500)
+        handler.postDelayed({ runAutomationStep() }, 1800)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
@@ -46,7 +66,7 @@ class SaahinAccessibilityService : AccessibilityService() {
             return
         }
         attempts++
-        val root = rootInActiveWindow
+        val root = getActiveAppRoot()
         if (root == null) {
             handler.postDelayed({ runAutomationStep() }, 600)
             return
@@ -62,7 +82,7 @@ class SaahinAccessibilityService : AccessibilityService() {
                 }
                 if (clickSearchTrigger(root)) {
                     stage = 2
-                    handler.postDelayed({ runAutomationStep() }, 900)
+                    handler.postDelayed({ runAutomationStep() }, 950)
                     return
                 }
                 handler.postDelayed({ runAutomationStep() }, 600)
@@ -79,7 +99,7 @@ class SaahinAccessibilityService : AccessibilityService() {
                     editBox.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                     stage = if (pendingShouldPlay) 3 else 0
                     attempts = 0
-                    if (stage == 3) handler.postDelayed({ runAutomationStep() }, 1800)
+                    if (stage == 3) handler.postDelayed({ runAutomationStep() }, 2000)
                     return
                 }
                 handler.postDelayed({ runAutomationStep() }, 600)
@@ -87,52 +107,106 @@ class SaahinAccessibilityService : AccessibilityService() {
             3 -> {
                 if (clickOrTapFirstVideo(root)) {
                     stage = 0
+                    if (pendingPostActions.isNotEmpty()) {
+                        var delay = 3600L
+                        for (act in pendingPostActions) {
+                            handler.postDelayed({ performScreenCommand(act, "") }, delay)
+                            delay += 1500L
+                        }
+                    }
                     return
                 }
-                handler.postDelayed({ runAutomationStep() }, 750)
+                if (attempts >= 6) {
+                    val dm = resources.displayMetrics
+                    tapAtCoordinates(dm.widthPixels * 0.5f, dm.heightPixels * 0.36f)
+                    stage = 0
+                    if (pendingPostActions.isNotEmpty()) {
+                        var delay = 3600L
+                        for (act in pendingPostActions) {
+                            handler.postDelayed({ performScreenCommand(act, "") }, delay)
+                            delay += 1500L
+                        }
+                    }
+                    return
+                }
+                handler.postDelayed({ runAutomationStep() }, 800)
             }
         }
     }
 
+    private fun tapAtCoordinates(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 75))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
     fun performScreenCommand(action: String, param: String = ""): Boolean {
-        val root = rootInActiveWindow ?: return false
+        val root = getActiveAppRoot() ?: return false
         return when (action.uppercase()) {
             "SCROLL_DOWN", "SCROLL" -> swipeScreen(down = true)
             "SCROLL_UP" -> swipeScreen(down = false)
-            "LIKE" -> clickAnyMatching(root, listOf("like", "pasand", "love"))
-            "SUBSCRIBE" -> clickAnyMatching(root, listOf("subscribe", "follow"))
-            "SHARE" -> clickAnyMatching(root, listOf("share", "send"))
+            "LIKE" -> clickSocialNode(root, listOf("like", "like this video", "pasand"), listOf("like_button", "row_feed_button_like"))
+            "SUBSCRIBE" -> clickSocialNode(root, listOf("subscribe", "follow"), listOf("subscribe_button", "follow_button"))
+            "SHARE" -> clickSocialNode(root, listOf("share", "send"), listOf("share_button", "row_feed_button_share"))
             "REPOST" -> {
-                if (clickAnyMatching(root, listOf("repost", "remix"))) {
+                if (clickSocialNode(root, listOf("repost", "remix"), listOf("repost_button"))) {
                     handler.postDelayed({
-                        rootInActiveWindow?.let { r -> clickAnyMatching(r, listOf("repost", "confirm")) }
+                        getActiveAppRoot()?.let { r -> clickSocialNode(r, listOf("repost", "confirm"), emptyList()) }
                     }, 900)
                     true
                 } else false
             }
             "COMMENT" -> {
-                val opened = clickAnyMatching(root, listOf("comment", "comments", "add a comment"))
+                val opened = clickSocialNode(root, listOf("comment", "comments", "add a comment"), listOf("comment_button", "row_feed_button_comment"))
                 if (opened && param.isNotEmpty()) {
                     handler.postDelayed({
-                        val r2 = rootInActiveWindow ?: return@postDelayed
+                        val r2 = getActiveAppRoot() ?: return@postDelayed
                         val edit = findEditableNode(r2)
                         if (edit != null) {
                             edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                            edit.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                             val args = Bundle().apply {
                                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, param)
                             }
                             edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                             handler.postDelayed({
-                                rootInActiveWindow?.let { r3 -> clickAnyMatching(r3, listOf("post", "send", "comment")) }
-                            }, 700)
+                                getActiveAppRoot()?.let { r3 ->
+                                    clickSocialNode(r3, listOf("post", "send", "comment"), listOf("send_button", "post_button"))
+                                }
+                            }, 800)
                         }
-                    }, 1100)
+                    }, 1300)
                 }
                 opened
             }
             "PLAY_HINT" -> playVideoByHint(root, param)
             else -> clickByText(param.ifEmpty { action })
         }
+    }
+
+    private fun clickSocialNode(root: AccessibilityNodeInfo, keywords: List<String>, viewIds: List<String>): Boolean {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (!node.isVisibleToUser) continue
+            val desc = (node.contentDescription?.toString() ?: "").lowercase()
+            val txt = (node.text?.toString() ?: "").lowercase()
+            val idName = (node.viewIdResourceName ?: "").lowercase()
+
+            val idMatch = viewIds.any { idName.endsWith(it) || idName.contains(it) }
+            val textMatch = keywords.any { k ->
+                txt == k || txt.startsWith("$k ") || desc == k || desc.startsWith("$k ") || desc.contains(" $k ")
+            }
+
+            if ((idMatch || textMatch) && !desc.contains("dislike") && !desc.contains("unlike") && !txt.contains("subscribed") && !txt.contains("following")) {
+                if (performSmartTap(node)) return true
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        }
+        return false
     }
 
     private fun swipeScreen(down: Boolean): Boolean {
@@ -171,24 +245,6 @@ class SaahinAccessibilityService : AccessibilityService() {
 
             if (keywords.any { combined.contains(it) }) {
                 return performSmartTap(node)
-            }
-            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
-        }
-        return false
-    }
-
-    private fun clickAnyMatching(root: AccessibilityNodeInfo, targets: List<String>): Boolean {
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
-        while (queue.isNotEmpty()) {
-            val node = queue.removeFirst()
-            if (!node.isVisibleToUser) continue
-            val desc = (node.contentDescription?.toString() ?: "").lowercase()
-            val txt = (node.text?.toString() ?: "").lowercase()
-            if (targets.any { t -> desc.contains(t) || txt == t || txt.startsWith("$t ") }) {
-                if (!desc.contains("liked") && !txt.contains("subscribed") && !txt.contains("following")) {
-                    if (performSmartTap(node)) return true
-                }
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
         }
@@ -234,7 +290,7 @@ class SaahinAccessibilityService : AccessibilityService() {
 
             val rect = Rect()
             node.getBoundsInScreen(rect)
-            if (rect.top < screenHeight * 0.22 || rect.height() < 120) {
+            if (rect.top < screenHeight * 0.24 || rect.height() < 110) {
                 for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
                 continue
             }
@@ -244,7 +300,7 @@ class SaahinAccessibilityService : AccessibilityService() {
                 combined.contains("watch") || combined.contains("play") ||
                 combined.contains("subscribers") || combined.contains("reel")
 
-            if (isVideoMetadata && combined.length > 12) {
+            if (isVideoMetadata && combined.length > 10) {
                 return performSmartTap(node)
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
@@ -263,17 +319,13 @@ class SaahinAccessibilityService : AccessibilityService() {
         val rect = Rect()
         node.getBoundsInScreen(rect)
         if (rect.width() > 10 && rect.height() > 10) {
-            val path = Path().apply { moveTo(rect.exactCenterX(), rect.exactCenterY()) }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
-                .build()
-            return dispatchGesture(gesture, null, null)
+            return tapAtCoordinates(rect.exactCenterX(), rect.exactCenterY())
         }
         return false
     }
 
     fun clickByText(targetText: String): Boolean {
-        val root = rootInActiveWindow ?: return false
+        val root = getActiveAppRoot() ?: return false
         val nodes = root.findAccessibilityNodeInfosByText(targetText)
         for (node in nodes) {
             if (performSmartTap(node)) return true

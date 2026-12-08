@@ -156,6 +156,11 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                 tts?.setPitch(1.42f)
                 tts?.setSpeechRate(1.03f)
             }
+            "noor_bella" -> {
+                (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }
+                tts?.setPitch(1.24f)
+                tts?.setSpeechRate(1.04f)
+            }
             "zoya_calm" -> {
                 (hiaVoice ?: langFemale ?: hicVoice)?.let { tts?.voice = it }
                 tts?.setPitch(1.08f)
@@ -179,6 +184,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
             "mehnaz_soft" -> "9BWtsMINqrJLrRacOk9x"
             "kavya_sweet" -> "21m00Tcm4TlvDq8ikWAM"
             "zoya_calm" -> "Xb7hH8MSUJpSbSDYk0k2"
+            "noor_bella" -> "hpp4J3VqNfWAUOO0d1Us"
             else -> if (customId.isNotEmpty()) customId else "EXAVITQu4vr4xnSDxMaL"
         }
     }

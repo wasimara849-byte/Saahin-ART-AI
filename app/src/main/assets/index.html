@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v1.0.5</title>
+<title>Saahin AI v1.0.7</title>
 <style>
   :root {
     --bg-main: #070b14;
@@ -124,7 +124,7 @@
       </svg>
     </div>
     <div class="title-wrap">
-      <h1>Saahin AI <span class="ver-tag">v1.0.5</span></h1>
+      <h1>Saahin AI <span class="ver-tag">v1.0.7</span></h1>
       <div class="status-badge"><span class="status-dot"></span><span id="statusText">Online • Image Studio, Voice &amp; Screen AI</span></div>
     </div>
   </div>
@@ -247,7 +247,8 @@
         <option value="mehnaz_soft">3. Mehnaz Soft (Melodic Female)</option>
         <option value="kavya_sweet">4. Kavya Sweet (High Pitch Female)</option>
         <option value="zoya_calm">5. Zoya Calm (Deep Smooth Female)</option>
-        <option value="custom_eleven">6. Custom Cloned Voice ID</option>
+        <option value="noor_bella">6. Noor / Bella (ElevenLabs Soft Female)</option>
+        <option value="custom_eleven">7. Custom Cloned Voice ID</option>
       </select>
       <button type="button" class="test-voice-btn" onclick="testSelectedVoice()">
         <svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Test
@@ -624,59 +625,49 @@ function quickAsk(promptText) {
   sendMessage(false);
 }
 
-async function generateOrEditImage(apiKey, promptText, uploadedBase64 = null, mimeType = 'image/jpeg') {
-  // If user uploaded a photo, use Gemini Multimodal Image Editing (image + text -> edited image)
+async function callGeminiImageModel(apiKey, modelId, promptText, uploadedBase64, mimeType) {
+  const parts = [{ text: promptText }];
   if (uploadedBase64) {
-    const resEdit = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: promptText },
-            { inlineData: { mimeType: mimeType, data: uploadedBase64 } }
-          ]
-        }],
-        generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
-      })
-    });
-    const dataEdit = await resEdit.json();
-    const parts = dataEdit?.candidates?.[0]?.content?.parts || [];
-    const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
-    if (imgPart) {
-      return `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
-    }
-    throw new Error(dataEdit?.error?.message || 'Photo edit failed. Try a clearer instruction.');
+    parts.push({ inlineData: { mimeType: mimeType, data: uploadedBase64 } });
   }
-
-  // Text-to-Image generation for ANY prompt (Imagen 3.0 primary, Gemini Flash Image fallback)
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${apiKey}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      instances: [{ prompt: promptText }],
-      parameters: { sampleCount: 1 }
+      contents: [{ parts }],
+      generationConfig: { responseModalities: ["IMAGE", "TEXT"] }
     })
   });
   const data = await res.json();
-  const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
-  if (b64) return `data:image/png;base64,${b64}`;
-
-  const res2 = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: promptText }] }],
-      generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
-    })
-  });
-  const data2 = await res2.json();
-  const parts2 = data2?.candidates?.[0]?.content?.parts || [];
-  const imgPart2 = parts2.find(p => p.inlineData && p.inlineData.data);
-  if (imgPart2) {
-    return `data:${imgPart2.inlineData.mimeType || 'image/png'};base64,${imgPart2.inlineData.data}`;
+  const resParts = data?.candidates?.[0]?.content?.parts || [];
+  const imgPart = resParts.find(p => p.inlineData && p.inlineData.data);
+  if (imgPart) {
+    return `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
   }
-  throw new Error(data?.error?.message || data2?.error?.message || 'Image generation failed');
+  return { error: data?.error?.message || '' };
+}
+
+async function generateOrEditImage(apiKey, promptText, uploadedBase64 = null, mimeType = 'image/jpeg') {
+  // 1. Try gemini-2.5-flash-image (Native Image Generation & Photo Editing)
+  const r1 = await callGeminiImageModel(apiKey, 'gemini-2.5-flash-image', promptText, uploadedBase64, mimeType);
+  if (typeof r1 === 'string') return r1;
+
+  // 2. Fallback: Imagen 3.0 for Text-to-Image
+  if (!uploadedBase64) {
+    const res2 = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        instances: [{ prompt: promptText }],
+        parameters: { sampleCount: 1 }
+      })
+    });
+    const data2 = await res2.json();
+    const b64 = data2?.predictions?.[0]?.bytesBase64Encoded;
+    if (b64) return `data:image/png;base64,${b64}`;
+  }
+
+  throw new Error(r1.error || 'Image generation failed on current API key');
 }
 
 async function sendMessage(fromVoice = false) {
