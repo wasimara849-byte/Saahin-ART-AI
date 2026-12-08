@@ -24,6 +24,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -38,6 +39,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.random.Random
 
 class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
@@ -48,6 +50,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
 
     private var windowManager: WindowManager? = null
     private var overlayContainer: FrameLayout? = null
+    private var overlayParams: WindowManager.LayoutParams? = null
     private var rippleRing: View? = null
     private var coreBall: View? = null
     private var speechRecognizer: SpeechRecognizer? = null
@@ -117,56 +120,66 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun getSelectedLocale(): Locale {
+        val lang = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("app_lang", "hi-IN") ?: "hi-IN"
+        return when (lang) {
+            "en-IN" -> Locale("en", "IN")
+            "ta-IN" -> Locale("ta", "IN")
+            "ur-PK" -> Locale("ur", "PK")
+            else -> Locale("hi", "IN")
+        }
+    }
+
     private fun applyVerifiedFemaleVoice() {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
-        tts?.setLanguage(Locale("hi", "IN"))
+        val preset = prefs.getString("voice_preset", "aria_expressive") ?: "aria_expressive"
+        val loc = getSelectedLocale()
+        tts?.setLanguage(loc)
 
-        // Strictly pick Google Hindi Female voices (hia / hic), never male (hid / hie)
         val hiaVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hia", true) }
         val hicVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hic", true) }
-        val fallbackFemale = tts?.voices?.firstOrNull { it.locale.language == "hi" && it.name.contains("female", true) }
+        val langFemale = tts?.voices?.firstOrNull { it.locale.language == loc.language && it.name.contains("female", true) }
 
         when (preset) {
             "mehnaz_soft" -> {
-                (hicVoice ?: hiaVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }
                 tts?.setPitch(1.30f)
                 tts?.setSpeechRate(0.95f)
             }
-            "aria_expressive" -> {
-                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
-                tts?.setPitch(1.22f)
-                tts?.setSpeechRate(1.10f)
+            "saahin_natural" -> {
+                (hiaVoice ?: langFemale ?: hicVoice)?.let { tts?.voice = it }
+                tts?.setPitch(1.20f)
+                tts?.setSpeechRate(1.0f)
             }
             "kavya_sweet" -> {
-                (hicVoice ?: hiaVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }
                 tts?.setPitch(1.42f)
                 tts?.setSpeechRate(1.03f)
             }
             "zoya_calm" -> {
-                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                (hiaVoice ?: langFemale ?: hicVoice)?.let { tts?.voice = it }
                 tts?.setPitch(1.08f)
                 tts?.setSpeechRate(0.88f)
             }
             else -> {
-                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
-                tts?.setPitch(1.20f)
-                tts?.setSpeechRate(1.0f)
+                (hiaVoice ?: langFemale ?: hicVoice)?.let { tts?.voice = it }
+                tts?.setPitch(1.22f)
+                tts?.setSpeechRate(1.08f)
             }
         }
     }
 
     private fun getActiveElevenVoiceId(): String {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
+        val preset = prefs.getString("voice_preset", "aria_expressive") ?: "aria_expressive"
         val customId = prefs.getString("eleven_voice_id", "PStJ2DzQnh8zxG5PDf1s")?.trim() ?: "PStJ2DzQnh8zxG5PDf1s"
         return when (preset) {
+            "aria_expressive" -> "EXAVITQu4vr4xnSDxMaL"
             "saahin_natural" -> "PStJ2DzQnh8zxG5PDf1s"
             "mehnaz_soft" -> "9BWtsMINqrJLrRacOk9x"
-            "aria_expressive" -> "EXAVITQu4vr4xnSDxMaL"
             "kavya_sweet" -> "21m00Tcm4TlvDq8ikWAM"
             "zoya_calm" -> "Xb7hH8MSUJpSbSDYk0k2"
-            else -> if (customId.isNotEmpty()) customId else "PStJ2DzQnh8zxG5PDf1s"
+            else -> if (customId.isNotEmpty()) customId else "EXAVITQu4vr4xnSDxMaL"
         }
     }
 
@@ -174,19 +187,65 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         if (!Settings.canDrawOverlays(this)) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        overlayContainer = FrameLayout(this).apply {
-            visibility = View.GONE
-            setOnClickListener {
-                tts?.stop()
-                mediaPlayer?.stop()
-                isSpeakingNow = false
-                isActiveConversation = false
-                visibility = View.GONE
-            }
-        }
-
         val sizePx = (78 * resources.displayMetrics.density).toInt()
         val corePx = (48 * resources.displayMetrics.density).toInt()
+
+        val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        else WindowManager.LayoutParams.TYPE_PHONE
+
+        overlayParams = WindowManager.LayoutParams(
+            sizePx, sizePx, layoutFlag,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = resources.displayMetrics.widthPixels - sizePx - 20
+            y = resources.displayMetrics.heightPixels / 2
+        }
+
+        overlayContainer = FrameLayout(this).apply {
+            visibility = View.GONE
+            var initX = 0
+            var initY = 0
+            var touchX = 0f
+            var touchY = 0f
+            var moved = false
+
+            setOnTouchListener { _, event ->
+                val p = overlayParams ?: return@setOnTouchListener false
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        initX = p.x
+                        initY = p.y
+                        touchX = event.rawX
+                        touchY = event.rawY
+                        moved = false
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (event.rawX - touchX).toInt()
+                        val dy = (event.rawY - touchY).toInt()
+                        if (abs(dx) > 10 || abs(dy) > 10) moved = true
+                        p.x = initX + dx
+                        p.y = initY + dy
+                        windowManager?.updateViewLayout(this, p)
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!moved) {
+                            tts?.stop()
+                            mediaPlayer?.stop()
+                            isSpeakingNow = false
+                            isActiveConversation = false
+                            visibility = View.GONE
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
 
         rippleRing = View(this).apply {
             background = GradientDrawable().apply {
@@ -207,19 +266,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         overlayContainer?.addView(rippleRing, FrameLayout.LayoutParams(corePx, corePx, Gravity.CENTER))
         overlayContainer?.addView(coreBall, FrameLayout.LayoutParams(corePx, corePx, Gravity.CENTER))
 
-        val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        else WindowManager.LayoutParams.TYPE_PHONE
-
-        val params = WindowManager.LayoutParams(
-            sizePx, sizePx, layoutFlag,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            x = 20
-        }
-        windowManager?.addView(overlayContainer, params)
+        windowManager?.addView(overlayContainer, overlayParams)
     }
 
     private fun showBall() {
@@ -276,9 +323,10 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
 
+                val lang = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("app_lang", "hi-IN") ?: "hi-IN"
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
                 }
@@ -355,6 +403,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         val apiKey = prefs.getString("api_key", "")?.trim() ?: ""
         val userInfo = prefs.getString("user_info", "Not provided") ?: "Not provided"
         val allowedApps = prefs.getString("allowed_apps", "{}") ?: "{}"
+        val appLang = prefs.getString("app_lang", "hi-IN") ?: "hi-IN"
 
         if (apiKey.isEmpty()) {
             speak("Pehle Saahin app kholkar Settings mein apni Gemini API key save karein.")
@@ -363,22 +412,29 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
 
         thread {
             try {
-                val sysPrompt = """Tumhara naam Saahin (aur Mehnaz bhi) hai, ek smart female AI assistant. User tumse floating voice ball se baat kar raha hai.
+                val sysPrompt = """Tumhara naam Saahin (aur Mehnaz bhi) hai, ek smart female AI assistant. Preferred response language code: $appLang.
 Rules:
-1. Natural Hindi/Hinglish mein chhota aur clear jawab do.
+1. User ki chuni hui language ($appLang) mein chhota aur natural jawab do.
 2. Har baat par haan mat bolo, pehle samjho.
 3. User info: $userInfo
 4. Allowed Apps JSON: $allowedApps
 5. Actions (reply ke bilkul end mein likho):
    - YouTube par koi video/song search karke play karne ke liye: [ACTION:PLAY_YOUTUBE|search_query]
-   - Kisi bhi allowed app ko kholkar usme search ya video play karne ke liye: [ACTION:SEARCH_IN_APP|package_name|search_query|true]
+   - Kisi bhi allowed app (Instagram, Chrome, Spotify, etc.) ko kholkar usme search ya video/reel play karne ke liye: [ACTION:SEARCH_IN_APP|package_name|search_query|true]
+   - Screen par chal rahe YouTube/Instagram video ya reel ko control karne ke liye:
+     * Scroll karne ke liye: [ACTION:SCREEN|SCROLL_DOWN] ya [ACTION:SCREEN|SCROLL_UP]
+     * Like karne ke liye: [ACTION:SCREEN|LIKE]
+     * Subscribe ya Follow karne ke liye: [ACTION:SCREEN|SUBSCRIBE]
+     * Share karne ke liye: [ACTION:SCREEN|SHARE]
+     * Repost karne ke liye: [ACTION:SCREEN|REPOST]
+     * Comment karne ke liye: [ACTION:SCREEN|COMMENT|comment_text]
+     * Screen par dikh rahe kisi video ko user ke hint/topic se play karne ke liye: [ACTION:SCREEN|PLAY_HINT|video_title_or_hint]
    - Koi allowed app kholne ke liye: [ACTION:OPEN_APP|package_name]
    - Call karne ke liye: [ACTION:CALL|phone_number]
    - Flashlight ke liye: [ACTION:TORCH|ON] ya [ACTION:TORCH|OFF]"""
 
                 var json = callGeminiEndpoint(apiKey, sysPrompt, prompt, useSearch = true)
                 if (json.has("error")) {
-                    // Retry without search tool if grounding fails
                     json = callGeminiEndpoint(apiKey, sysPrompt, prompt, useSearch = false)
                 }
 
@@ -436,6 +492,9 @@ Rules:
                 startActivity(it)
                 SaahinAccessibilityService.instance?.startAutomation(param, query, shouldPlay, skipSearchStep = false)
             }
+        } else if (cmd == "SCREEN") {
+            val extra = parts.getOrNull(2)?.trim() ?: ""
+            SaahinAccessibilityService.instance?.performScreenCommand(param, extra)
         } else if (cmd == "OPEN_APP") {
             packageManager.getLaunchIntentForPackage(param)?.let {
                 it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

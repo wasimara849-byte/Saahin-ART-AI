@@ -35,7 +35,7 @@ class SaahinAccessibilityService : AccessibilityService() {
         stage = if (skipSearchStep) 3 else 1
         attempts = 0
         handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ runAutomationStep() }, 1600)
+        handler.postDelayed({ runAutomationStep() }, 1500)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
@@ -94,6 +94,107 @@ class SaahinAccessibilityService : AccessibilityService() {
         }
     }
 
+    fun performScreenCommand(action: String, param: String = ""): Boolean {
+        val root = rootInActiveWindow ?: return false
+        return when (action.uppercase()) {
+            "SCROLL_DOWN", "SCROLL" -> swipeScreen(down = true)
+            "SCROLL_UP" -> swipeScreen(down = false)
+            "LIKE" -> clickAnyMatching(root, listOf("like", "pasand", "love"))
+            "SUBSCRIBE" -> clickAnyMatching(root, listOf("subscribe", "follow"))
+            "SHARE" -> clickAnyMatching(root, listOf("share", "send"))
+            "REPOST" -> {
+                if (clickAnyMatching(root, listOf("repost", "remix"))) {
+                    handler.postDelayed({
+                        rootInActiveWindow?.let { r -> clickAnyMatching(r, listOf("repost", "confirm")) }
+                    }, 900)
+                    true
+                } else false
+            }
+            "COMMENT" -> {
+                val opened = clickAnyMatching(root, listOf("comment", "comments", "add a comment"))
+                if (opened && param.isNotEmpty()) {
+                    handler.postDelayed({
+                        val r2 = rootInActiveWindow ?: return@postDelayed
+                        val edit = findEditableNode(r2)
+                        if (edit != null) {
+                            edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                            val args = Bundle().apply {
+                                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, param)
+                            }
+                            edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                            handler.postDelayed({
+                                rootInActiveWindow?.let { r3 -> clickAnyMatching(r3, listOf("post", "send", "comment")) }
+                            }, 700)
+                        }
+                    }, 1100)
+                }
+                opened
+            }
+            "PLAY_HINT" -> playVideoByHint(root, param)
+            else -> clickByText(param.ifEmpty { action })
+        }
+    }
+
+    private fun swipeScreen(down: Boolean): Boolean {
+        val dm = resources.displayMetrics
+        val x = dm.widthPixels * 0.5f
+        val startY = if (down) dm.heightPixels * 0.76f else dm.heightPixels * 0.28f
+        val endY = if (down) dm.heightPixels * 0.24f else dm.heightPixels * 0.78f
+        val path = Path().apply {
+            moveTo(x, startY)
+            lineTo(x, endY)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 320))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    private fun playVideoByHint(root: AccessibilityNodeInfo, hint: String): Boolean {
+        val keywords = hint.lowercase().split(" ").filter { it.length > 2 }
+        val screenHeight = resources.displayMetrics.heightPixels
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (!node.isVisibleToUser || node.isEditable) continue
+            val desc = (node.contentDescription?.toString() ?: "").lowercase()
+            val txt = (node.text?.toString() ?: "").lowercase()
+            val combined = "$desc $txt"
+
+            val rect = Rect()
+            node.getBoundsInScreen(rect)
+            if (rect.top < screenHeight * 0.14) {
+                for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+                continue
+            }
+
+            if (keywords.any { combined.contains(it) }) {
+                return performSmartTap(node)
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        }
+        return false
+    }
+
+    private fun clickAnyMatching(root: AccessibilityNodeInfo, targets: List<String>): Boolean {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (!node.isVisibleToUser) continue
+            val desc = (node.contentDescription?.toString() ?: "").lowercase()
+            val txt = (node.text?.toString() ?: "").lowercase()
+            if (targets.any { t -> desc.contains(t) || txt == t || txt.startsWith("$t ") }) {
+                if (!desc.contains("liked") && !txt.contains("subscribed") && !txt.contains("following")) {
+                    if (performSmartTap(node)) return true
+                }
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        }
+        return false
+    }
+
     private fun findEditableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
@@ -131,7 +232,6 @@ class SaahinAccessibilityService : AccessibilityService() {
             val txt = (node.text?.toString() ?: "").lowercase()
             val combined = "$desc $txt"
 
-            // Ignore top search bar & filter chips (located in top 22% of screen)
             val rect = Rect()
             node.getBoundsInScreen(rect)
             if (rect.top < screenHeight * 0.22 || rect.height() < 120) {
@@ -160,7 +260,6 @@ class SaahinAccessibilityService : AccessibilityService() {
             }
             clickable = clickable.parent
         }
-        // Fallback: Real finger tap at center of node bounds
         val rect = Rect()
         node.getBoundsInScreen(rect)
         if (rect.width() > 10 && rect.height() > 10) {

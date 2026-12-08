@@ -2,6 +2,7 @@ package com.wasim.saahinai
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -20,11 +21,14 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -48,6 +52,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var mediaRecorder: MediaRecorder? = null
     private var isRecordingSample = false
     private var isMicBusy = false
+    private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+
+    private val imagePickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        val uris = if (result.resultCode == Activity.RESULT_OK && data?.data != null) {
+            arrayOf(data.data!!)
+        } else null
+        fileUploadCallback?.onReceiveValue(uris)
+        fileUploadCallback = null
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,7 +79,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             allowFileAccess = true
         }
         webView.webViewClient = WebViewClient()
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                fileUploadCallback?.onReceiveValue(null)
+                fileUploadCallback = filePathCallback
+                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                }
+                imagePickerLauncher.launch(Intent.createChooser(intent, "Select Photo"))
+                return true
+            }
+        }
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         webView.loadUrl("file:///android_asset/index.html")
     }
@@ -94,55 +123,66 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun getSelectedLocale(): Locale {
+        val lang = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("app_lang", "hi-IN") ?: "hi-IN"
+        return when (lang) {
+            "en-IN" -> Locale("en", "IN")
+            "ta-IN" -> Locale("ta", "IN")
+            "ur-PK" -> Locale("ur", "PK")
+            else -> Locale("hi", "IN")
+        }
+    }
+
     private fun applySelectedFemaleVoice() {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
-        tts?.setLanguage(Locale("hi", "IN"))
+        val preset = prefs.getString("voice_preset", "aria_expressive") ?: "aria_expressive"
+        val loc = getSelectedLocale()
+        tts?.setLanguage(loc)
 
         val hiaVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hia", true) }
         val hicVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hic", true) }
-        val fallbackFemale = tts?.voices?.firstOrNull { it.locale.language == "hi" && it.name.contains("female", true) }
+        val langFemale = tts?.voices?.firstOrNull { it.locale.language == loc.language && it.name.contains("female", true) }
 
         when (preset) {
             "mehnaz_soft" -> {
-                (hicVoice ?: hiaVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }
                 tts?.setPitch(1.30f)
                 tts?.setSpeechRate(0.95f)
             }
-            "aria_expressive" -> {
-                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
-                tts?.setPitch(1.22f)
-                tts?.setSpeechRate(1.10f)
+            "saahin_natural" -> {
+                (hiaVoice ?: langFemale ?: hicVoice)?.let { tts?.voice = it }
+                tts?.setPitch(1.20f)
+                tts?.setSpeechRate(1.0f)
             }
             "kavya_sweet" -> {
-                (hicVoice ?: hiaVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }
                 tts?.setPitch(1.42f)
                 tts?.setSpeechRate(1.03f)
             }
             "zoya_calm" -> {
-                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                (hiaVoice ?: langFemale ?: hicVoice)?.let { tts?.voice = it }
                 tts?.setPitch(1.08f)
                 tts?.setSpeechRate(0.88f)
             }
             else -> {
-                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
-                tts?.setPitch(1.20f)
-                tts?.setSpeechRate(1.0f)
+                (hiaVoice ?: langFemale ?: hicVoice)?.let { tts?.voice = it }
+                tts?.setPitch(1.22f)
+                tts?.setSpeechRate(1.08f)
             }
         }
     }
 
     private fun getActiveElevenVoiceId(): String {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
+        val preset = prefs.getString("voice_preset", "aria_expressive") ?: "aria_expressive"
         val customId = prefs.getString("eleven_voice_id", "PStJ2DzQnh8zxG5PDf1s")?.trim() ?: "PStJ2DzQnh8zxG5PDf1s"
         return when (preset) {
+            "aria_expressive" -> "EXAVITQu4vr4xnSDxMaL"
             "saahin_natural" -> "PStJ2DzQnh8zxG5PDf1s"
             "mehnaz_soft" -> "9BWtsMINqrJLrRacOk9x"
-            "aria_expressive" -> "EXAVITQu4vr4xnSDxMaL"
             "kavya_sweet" -> "21m00Tcm4TlvDq8ikWAM"
             "zoya_calm" -> "Xb7hH8MSUJpSbSDYk0k2"
-            else -> if (customId.isNotEmpty()) customId else "PStJ2DzQnh8zxG5PDf1s"
+            else -> if (customId.isNotEmpty()) customId else "EXAVITQu4vr4xnSDxMaL"
         }
     }
 
@@ -196,9 +236,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             } catch (_: Exception) { fallbackSpeak(clean) }
                         }
                     } else {
-                        val errText = conn.errorStream?.bufferedReader()?.readText() ?: "Key/Quota error"; runOnUiThread { Toast.makeText(this@MainActivity, "ElevenLabs: $errText", Toast.LENGTH_LONG).show(); fallbackSpeak(clean) }
+                        val errText = conn.errorStream?.bufferedReader()?.readText() ?: "Key/Quota error"
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "ElevenLabs: $errText", Toast.LENGTH_LONG).show()
+                            fallbackSpeak(clean)
+                        }
                     }
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     runOnUiThread { fallbackSpeak(clean) }
                 }
             }
@@ -226,12 +270,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun testCurrentVoice() {
             runOnUiThread {
-                speakText("Namaste! Meri aawaz ab set ho gayi hai. Bataiye main aapki kya madad karun?")
+                speakText("Namaste! Main Aria Expressive voice mein bol rahi hoon. Bataiye main aapki kya madad karun?")
             }
         }
 
         @JavascriptInterface
-        fun syncSettings(apiKey: String, userInfo: String, allowedAppsJson: String, elevenKey: String, elevenVoiceId: String, voicePreset: String) {
+        fun syncSettings(apiKey: String, userInfo: String, allowedAppsJson: String, elevenKey: String, elevenVoiceId: String, voicePreset: String, appLang: String) {
             getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit()
                 .putString("api_key", apiKey)
                 .putString("user_info", userInfo)
@@ -239,7 +283,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 .putString("eleven_key", elevenKey)
                 .putString("eleven_voice_id", elevenVoiceId)
                 .putString("voice_preset", voicePreset)
+                .putString("app_lang", appLang)
                 .apply()
+        }
+
+        @JavascriptInterface
+        fun saveBase64Image(base64Data: String) {
+            try {
+                val cleanB64 = base64Data.substringAfter(",")
+                val bytes = Base64.decode(cleanB64, Base64.DEFAULT)
+                val outFile = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Saahin_AI_${System.currentTimeMillis()}.png")
+                FileOutputStream(outFile).use { it.write(bytes) }
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Saved: Downloads/${outFile.name}", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Save failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
 
         @JavascriptInterface
@@ -316,9 +378,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
 
+                val lang = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("app_lang", "hi-IN") ?: "hi-IN"
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
                 }
                 try { speechRecognizer?.startListening(intent) } catch (_: Exception) {
                     isMicBusy = false
@@ -368,6 +431,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 startActivity(it)
                 SaahinAccessibilityService.instance?.startAutomation(packageName, query, shouldPlay, skipSearchStep = false)
             }
+        }
+
+        @JavascriptInterface
+        fun screenCommand(action: String, param: String) {
+            SaahinAccessibilityService.instance?.performScreenCommand(action, param)
         }
 
         @JavascriptInterface

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v1.0.3</title>
+<title>Saahin AI v1.0.5</title>
 <style>
   :root {
     --bg-main: #070b14;
@@ -49,12 +49,24 @@
   .history-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
   .history-item { padding: 10px 12px; border-radius: 10px; background: rgba(128,128,128,0.06); font-size: 13px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 
-  /* Chat Area */
+  /* Chat Area & Thinking Animation */
   .chat-box { flex: 1; overflow-y: auto; padding: 18px 16px 12px 54px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
   .msg { max-width: 88%; padding: 13px 16px; border-radius: 18px; font-size: 14.5px; line-height: 1.55; word-wrap: break-word; white-space: pre-wrap; }
   .msg.user { align-self: flex-end; background: var(--user-bubble); border: 1px solid var(--border-col); border-bottom-right-radius: 4px; }
   .msg.ai { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border-col); border-bottom-left-radius: 4px; }
   .search-tag { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; font-size: 11px; font-weight: 500; color: var(--accent); background: var(--accent-soft); padding: 3px 9px; border-radius: 99px; }
+
+  .thinking-bubble { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border-col); border-radius: 18px; border-bottom-left-radius: 4px; padding: 12px 16px; display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-sub); }
+  .dots-wrap { display: flex; gap: 5px; align-items: center; }
+  .dots-wrap span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: bounceDot 1.2s infinite ease-in-out; }
+  .dots-wrap span:nth-child(2) { animation-delay: 0.2s; }
+  .dots-wrap span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounceDot { 0%, 80%, 100% { transform: scale(0.5); opacity: 0.4; } 40% { transform: scale(1.15); opacity: 1; } }
+
+  .gen-img-wrap { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .gen-img-wrap img { width: 100%; max-width: 280px; border-radius: 12px; border: 1px solid var(--border-col); }
+  .user-upload-thumb { width: 140px; border-radius: 10px; margin-bottom: 6px; display: block; border: 1px solid var(--border-col); }
+  .dl-img-btn { align-self: flex-start; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 
   pre { background: #04070d; padding: 12px; border-radius: 10px; overflow-x: auto; margin: 10px 0; border: 1px solid rgba(255,255,255,0.12); position: relative; white-space: pre; }
   code { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #38bdf8; }
@@ -66,10 +78,19 @@
   .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; padding: 6px 12px; border-radius: 99px; background: var(--bg-card); border: 1px solid var(--border-col); color: var(--text-sub); cursor: pointer; }
   .chip:active { border-color: var(--accent); color: var(--accent); }
 
-  /* Multi-Line Input Dock + Spaced Cyan Voice Ball */
-  .input-bar { padding: 10px 14px 16px; background: var(--bg-card); backdrop-filter: blur(16px); border-top: 1px solid var(--border-col); display: flex; align-items: flex-end; gap: 20px; }
-  .input-pill { flex: 1; display: flex; align-items: flex-end; background: rgba(128,128,128,0.1); border: 1px solid var(--border-col); border-radius: 22px; padding: 6px 8px 6px 14px; gap: 8px; }
+  /* Upload Preview Strip above Input */
+  .preview-strip { display: none; align-items: center; gap: 10px; padding: 8px 14px; background: var(--bg-card); border-top: 1px solid var(--border-col); }
+  .preview-strip.show { display: flex; }
+  .preview-strip img { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; border: 1px solid var(--accent); }
+  .preview-info { flex: 1; font-size: 12px; color: var(--text-sub); }
+  .clear-img-btn { background: rgba(244,63,94,0.15); border: 1px solid #f43f5e; color: #f43f5e; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+  /* Multi-Line Input Dock + Upload Button + Spaced Cyan Voice Ball */
+  .input-bar { padding: 10px 14px 16px; background: var(--bg-card); backdrop-filter: blur(16px); border-top: 1px solid var(--border-col); display: flex; align-items: flex-end; gap: 18px; }
+  .input-pill { flex: 1; display: flex; align-items: flex-end; background: rgba(128,128,128,0.1); border: 1px solid var(--border-col); border-radius: 22px; padding: 6px 8px 6px 10px; gap: 8px; }
   .input-pill:focus-within { border-color: var(--accent); }
+  .attach-btn { background: rgba(128,128,128,0.14); border: none; color: var(--text-main); width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .attach-btn:active { background: var(--accent); color: #000; }
   .text-input { flex: 1; background: transparent; border: none; color: var(--text-main); padding: 6px 2px; font-size: 14px; line-height: 1.4; outline: none; resize: none; max-height: 120px; overflow-y: auto; }
   .send-btn { background: var(--accent); border: none; color: #000; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .cyan-ball { width: 50px; height: 50px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #a5f3fc, #00bcd4); border: none; box-shadow: 0 0 20px var(--accent-glow); color: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: transform 0.2s; }
@@ -103,8 +124,8 @@
       </svg>
     </div>
     <div class="title-wrap">
-      <h1>Saahin AI <span class="ver-tag">v1.0.4</span></h1>
-      <div class="status-badge"><span class="status-dot"></span>Online • Search &amp; Wake Ready</div>
+      <h1>Saahin AI <span class="ver-tag">v1.0.5</span></h1>
+      <div class="status-badge"><span class="status-dot"></span><span id="statusText">Online • Image Studio, Voice &amp; Screen AI</span></div>
     </div>
   </div>
   <button id="hfToggle" class="hf-pill" onclick="toggleHandsFree()">
@@ -127,15 +148,15 @@
   </div>
   <button class="drawer-btn" onclick="startNewChat()">
     <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-    New Conversation
+    <span id="lblNewChat">New Conversation</span>
   </button>
   <button class="drawer-btn" onclick="openSettingsModal()">
     <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-    Settings, Voices &amp; Themes
+    <span id="lblSettings">Settings, Language &amp; Voices</span>
   </button>
   <button class="drawer-btn" onclick="openAppsModal()">
     <svg class="ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-    App Access Control
+    <span id="lblApps">App Access Control</span>
   </button>
   <div class="history-label">Recent Chats</div>
   <div class="history-list" id="historyList"></div>
@@ -144,26 +165,41 @@
 <!-- Chat Box -->
 <div class="chat-box" id="chatBox"></div>
 
-<!-- Quick Prompt Chips (Clean Vector Icons) -->
+<!-- Quick Chips -->
 <div class="chips-bar">
+  <div class="chip" onclick="document.getElementById('photoUploadInput').click()">
+    <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Upload &amp; Edit Photo
+  </div>
+  <div class="chip" onclick="quickAsk('Ek sundar pahad aur jharne ki realistic photo banao')">
+    <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> Generate Any Image
+  </div>
   <div class="chip" onclick="quickAsk('YouTube open karke Techno Gamerz ki latest video play karo')">
     <svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Play YouTube Video
   </div>
   <div class="chip" onclick="quickAsk('Termux mein background server chalane ka code do')">
     <svg class="ico" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg> Termux Code
   </div>
-  <div class="chip" onclick="if(window.AndroidBridge) AndroidBridge.openSystemPanel('WIFI')">
-    <svg class="ico" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg> Wi-Fi Panel
-  </div>
-  <div class="chip" onclick="quickAsk('Flashlight on karo')">
-    <svg class="ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Flashlight ON
-  </div>
 </div>
 
-<!-- Multi-line Input Dock + Spaced Cyan Voice Ball -->
+<!-- Uploaded Photo Preview Strip -->
+<div class="preview-strip" id="uploadPreviewStrip">
+  <img id="uploadPreviewImg" src="" alt="Selected">
+  <div class="preview-info">Photo selected. Likhein ya bolein ki isme kya edit karna hai...</div>
+  <button class="clear-img-btn" onclick="clearUploadedPhoto()" title="Remove">
+    <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  </button>
+</div>
+
+<!-- Hidden File Input -->
+<input type="file" id="photoUploadInput" accept="image/*" style="display:none" onchange="handlePhotoSelected(event)">
+
+<!-- Multi-line Input Dock + Upload Button + Spaced Cyan Voice Ball -->
 <div class="input-bar">
   <div class="input-pill">
-    <textarea id="userInput" class="text-input" rows="1" placeholder="Saahin se poochhein..." oninput="autoResizeInput(this)" onkeydown="handleInputKey(event)"></textarea>
+    <button class="attach-btn" onclick="document.getElementById('photoUploadInput').click()" title="Upload Photo to Edit">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+    </button>
+    <textarea id="userInput" class="text-input" rows="1" placeholder="Koi bhi image banwayein, photo edit karein ya sawaal poochhein..." oninput="autoResizeInput(this)" onkeydown="handleInputKey(event)"></textarea>
     <button class="send-btn" onclick="sendMessage()" title="Send">
       <svg class="ico" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
     </button>
@@ -176,29 +212,39 @@
 <!-- Settings Modal -->
 <div class="modal" id="settingsModal">
   <div class="modal-top">
-    <h3>Settings &amp; Voice Studio</h3>
+    <h3>Settings, Language &amp; Voice Studio</h3>
     <button onclick="closeModals()" style="background:none;border:none;color:var(--text-main);cursor:pointer;">
       <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
   </div>
 
   <div class="field-group">
-    <label>1. Gemini API Key (Required)</label>
+    <label>1. Gemini API Key (Required for Chat, Image Gen &amp; Photo Edit)</label>
     <input type="password" id="apiKeyInput" placeholder="AIzaSy... yahan apni key paste karein">
   </div>
 
   <div class="field-group">
-    <label>2. Mere Baare Mein (User Profile)</label>
+    <label>2. App &amp; AI Language (English, Hindi, Tamil, Urdu)</label>
+    <select id="appLangSelect" onchange="applyLanguageUI(this.value)">
+      <option value="hi-IN">Hindi / Hinglish (हिन्दी)</option>
+      <option value="en-IN">English (India)</option>
+      <option value="ta-IN">Tamil (தமிழ்)</option>
+      <option value="ur-PK">Urdu (اردو)</option>
+    </select>
+  </div>
+
+  <div class="field-group">
+    <label>3. Mere Baare Mein (User Profile)</label>
     <textarea id="userInfoInput" rows="3" placeholder="Apna naam, pasand ya instructions likhein..."></textarea>
   </div>
 
   <div class="field-group">
-    <label>3. Select AI Female Voice (6 Voices)</label>
+    <label>4. Select AI Female Voice (Aria Expressive Default)</label>
     <div class="voice-row">
       <select id="voicePresetSelect" onchange="onVoicePresetChange(this.value)">
-        <option value="saahin_natural">1. Saahin Natural (Warm Female)</option>
-        <option value="mehnaz_soft">2. Mehnaz Soft (Melodic Female)</option>
-        <option value="aria_expressive">3. Aria Expressive (Clear Female)</option>
+        <option value="aria_expressive">1. Aria Expressive (Default Clear Female)</option>
+        <option value="saahin_natural">2. Saahin Natural (Warm Female)</option>
+        <option value="mehnaz_soft">3. Mehnaz Soft (Melodic Female)</option>
         <option value="kavya_sweet">4. Kavya Sweet (High Pitch Female)</option>
         <option value="zoya_calm">5. Zoya Calm (Deep Smooth Female)</option>
         <option value="custom_eleven">6. Custom Cloned Voice ID</option>
@@ -216,7 +262,7 @@
   </div>
 
   <div class="field-group">
-    <label>4. App &amp; Chat Background Theme</label>
+    <label>5. App &amp; Chat Background Theme</label>
     <div class="theme-grid">
       <div class="theme-swatch" style="background:#000000; color:#fff;" onclick="applyTheme('#000000','rgba(18,18,18,0.92)','#0a0a0a','#00e5ff', false)">Black</div>
       <div class="theme-swatch" style="background:#ffffff; color:#000;" onclick="applyTheme('#ffffff','rgba(248,250,252,0.95)','#f1f5f9','#0284c7', true)">White</div>
@@ -254,6 +300,62 @@
 let chats = JSON.parse(localStorage.getItem('saahin_chats') || '[]');
 let currentChatId = null;
 let handsFree = false;
+let pendingUploadedBase64 = null;
+let pendingUploadedMime = 'image/jpeg';
+
+const langStrings = {
+  'hi-IN': { placeholder: 'Koi bhi image banwayein, photo edit karein ya sawaal poochhein...', newChat: 'New Conversation', settings: 'Settings, Language & Voices', apps: 'App Access Control', thinking: 'Saahin soch rahi hai...' },
+  'en-IN': { placeholder: 'Generate any image, upload a photo to edit, or ask anything...', newChat: 'New Conversation', settings: 'Settings, Language & Voices', apps: 'App Access Control', thinking: 'Saahin is thinking...' },
+  'ta-IN': { placeholder: 'படம் உருவாக்கவும், புகைப்படத்தைத் திருத்தவும் அல்லது கேளுங்கள்...', newChat: 'புதிய உரையாடல்', settings: 'அமைப்புகள், மொழி & குரல்', apps: 'செயலி அனுமதி', thinking: 'சாஹின் சிந்திக்கிறார்...' },
+  'ur-PK': { placeholder: 'کوئی بھی تصویر بنوائیں، فوٹو ایڈٹ کریں یا سوال پوچھیں...', newChat: 'نئی گفتگو', settings: 'سیٹنگز، زبان اور آواز', apps: 'ایپ کنٹرول', thinking: 'ساہین سوچ رہی ہے...' }
+};
+
+function handlePhotoSelected(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  pendingUploadedMime = file.type || 'image/jpeg';
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = function() {
+      // Resize max 1024px for fast & reliable Gemini editing
+      const canvas = document.createElement('canvas');
+      const maxDim = 1024;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      pendingUploadedMime = 'image/jpeg';
+      pendingUploadedBase64 = compressedDataUrl.split(',')[1];
+      document.getElementById('uploadPreviewImg').src = compressedDataUrl;
+      document.getElementById('uploadPreviewStrip').classList.add('show');
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+
+function clearUploadedPhoto() {
+  pendingUploadedBase64 = null;
+  document.getElementById('uploadPreviewStrip').classList.remove('show');
+  document.getElementById('uploadPreviewImg').src = '';
+}
+
+function applyLanguageUI(lang) {
+  localStorage.setItem('saahin_app_lang', lang);
+  const s = langStrings[lang] || langStrings['hi-IN'];
+  document.getElementById('userInput').placeholder = s.placeholder;
+  document.getElementById('lblNewChat').textContent = s.newChat;
+  document.getElementById('lblSettings').textContent = s.settings;
+  document.getElementById('lblApps').textContent = s.apps;
+  syncAllToAndroid();
+}
 
 function syncAllToAndroid() {
   if (window.AndroidBridge && AndroidBridge.syncSettings) {
@@ -263,13 +365,15 @@ function syncAllToAndroid() {
       localStorage.getItem('saahin_allowed_apps') || '{}',
       (localStorage.getItem('saahin_eleven_key') || '').trim(),
       (localStorage.getItem('saahin_eleven_voice_id') || 'PStJ2DzQnh8zxG5PDf1s').trim(),
-      localStorage.getItem('saahin_voice_preset') || 'saahin_natural'
+      localStorage.getItem('saahin_voice_preset') || 'aria_expressive',
+      localStorage.getItem('saahin_app_lang') || 'hi-IN'
     );
   }
 }
 
 function init() {
-  syncAllToAndroid();
+  const savedLang = localStorage.getItem('saahin_app_lang') || 'hi-IN';
+  applyLanguageUI(savedLang);
   const savedTheme = JSON.parse(localStorage.getItem('saahin_theme') || 'null');
   if (savedTheme) applyTheme(savedTheme.bg, savedTheme.card, savedTheme.solid, savedTheme.accent, savedTheme.isLight, false);
   if (chats.length === 0) startNewChat();
@@ -318,7 +422,8 @@ function openSettingsModal() {
   document.getElementById('userInfoInput').value = localStorage.getItem('saahin_user_info') || '';
   document.getElementById('elevenKeyInput').value = localStorage.getItem('saahin_eleven_key') || '';
   document.getElementById('elevenVoiceIdInput').value = localStorage.getItem('saahin_eleven_voice_id') || 'PStJ2DzQnh8zxG5PDf1s';
-  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'saahin_natural';
+  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'aria_expressive';
+  document.getElementById('appLangSelect').value = localStorage.getItem('saahin_app_lang') || 'hi-IN';
   document.getElementById('settingsModal').classList.add('open');
 }
 
@@ -356,9 +461,10 @@ function saveSettings() {
   localStorage.setItem('saahin_eleven_key', document.getElementById('elevenKeyInput').value.trim());
   localStorage.setItem('saahin_eleven_voice_id', document.getElementById('elevenVoiceIdInput').value.trim());
   localStorage.setItem('saahin_voice_preset', document.getElementById('voicePresetSelect').value);
+  applyLanguageUI(document.getElementById('appLangSelect').value);
   syncAllToAndroid();
   closeModals();
-  alert('Settings, Voice aur Profile save ho gaye hain!');
+  alert('Settings, Language aur Voice save ho gaye hain!');
 }
 
 function openAppsModal() {
@@ -407,9 +513,9 @@ function loadChat(id) {
   const box = document.getElementById('chatBox');
   box.innerHTML = '';
   if (chat && chat.messages.length === 0) {
-    appendBubble('ai', 'Namaste! Main Saahin hoon. Wake ON karke aap mujhe "Hey Saahin", "OK Saahin", "Hello Saahin" ya "Wake up Mehnaz" bolkar kisi bhi screen se bula sakte hain.');
+    appendBubble('ai', 'Namaste! Main Saahin hoon (Aria Expressive Voice). Koi bhi image banwayein, gallery se photo upload karke edit karwayein, ya kisi bhi screen se "Hey Saahin" bolein.');
   } else if (chat) {
-    chat.messages.forEach(m => appendBubble(m.role, m.text, m.searched));
+    chat.messages.forEach(m => appendBubble(m.role, m.text, m.searched, m.imageUrl, m.userImgUrl));
   }
 }
 
@@ -447,15 +553,44 @@ function copyCode(btn) {
   setTimeout(() => btn.textContent = 'Copy', 1500);
 }
 
-function appendBubble(role, text, searched = false) {
+function showThinking() {
+  removeThinking();
+  const box = document.getElementById('chatBox');
+  const lang = localStorage.getItem('saahin_app_lang') || 'hi-IN';
+  const label = (langStrings[lang] || langStrings['hi-IN']).thinking;
+  const div = document.createElement('div');
+  div.id = 'thinkingIndicator';
+  div.className = 'thinking-bubble';
+  div.innerHTML = `<div class="dots-wrap"><span></span><span></span><span></span></div><span>${label}</span>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function removeThinking() {
+  const el = document.getElementById('thinkingIndicator');
+  if (el) el.remove();
+}
+
+function appendBubble(role, text, searched = false, imageUrl = null, userImgUrl = null) {
   const box = document.getElementById('chatBox');
   const div = document.createElement('div');
   div.className = `msg ${role}`;
   const cleanDisplay = text.replace(/\[ACTION:.*?\]/g, '').trim();
   const searchBadge = searched ? '<div class="search-tag"><svg class="ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Google Search Verified</div>' : '';
-  div.innerHTML = formatMessage(cleanDisplay) + searchBadge;
+  let userThumbHtml = userImgUrl ? `<img src="${userImgUrl}" class="user-upload-thumb" alt="Uploaded">` : '';
+  let imgHtml = '';
+  if (imageUrl) {
+    imgHtml = `<div class="gen-img-wrap"><img src="${imageUrl}" alt="Generated Image"><button class="dl-img-btn" onclick="downloadGeneratedImage('${imageUrl}')"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Save Image</button></div>`;
+  }
+  div.innerHTML = userThumbHtml + formatMessage(cleanDisplay) + imgHtml + searchBadge;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
+}
+
+function downloadGeneratedImage(dataUrl) {
+  if (window.AndroidBridge && AndroidBridge.saveBase64Image) {
+    AndroidBridge.saveBase64Image(dataUrl);
+  }
 }
 
 function toggleHandsFree() {
@@ -489,10 +624,66 @@ function quickAsk(promptText) {
   sendMessage(false);
 }
 
+async function generateOrEditImage(apiKey, promptText, uploadedBase64 = null, mimeType = 'image/jpeg') {
+  // If user uploaded a photo, use Gemini Multimodal Image Editing (image + text -> edited image)
+  if (uploadedBase64) {
+    const resEdit = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: promptText },
+            { inlineData: { mimeType: mimeType, data: uploadedBase64 } }
+          ]
+        }],
+        generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
+      })
+    });
+    const dataEdit = await resEdit.json();
+    const parts = dataEdit?.candidates?.[0]?.content?.parts || [];
+    const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+    if (imgPart) {
+      return `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
+    }
+    throw new Error(dataEdit?.error?.message || 'Photo edit failed. Try a clearer instruction.');
+  }
+
+  // Text-to-Image generation for ANY prompt (Imagen 3.0 primary, Gemini Flash Image fallback)
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      instances: [{ prompt: promptText }],
+      parameters: { sampleCount: 1 }
+    })
+  });
+  const data = await res.json();
+  const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
+  if (b64) return `data:image/png;base64,${b64}`;
+
+  const res2 = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: promptText }] }],
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
+    })
+  });
+  const data2 = await res2.json();
+  const parts2 = data2?.candidates?.[0]?.content?.parts || [];
+  const imgPart2 = parts2.find(p => p.inlineData && p.inlineData.data);
+  if (imgPart2) {
+    return `data:${imgPart2.inlineData.mimeType || 'image/png'};base64,${imgPart2.inlineData.data}`;
+  }
+  throw new Error(data?.error?.message || data2?.error?.message || 'Image generation failed');
+}
+
 async function sendMessage(fromVoice = false) {
   const input = document.getElementById('userInput');
   const text = input.value.trim();
-  if (!text) return;
+  if (!text && !pendingUploadedBase64) return;
+  const finalPrompt = text || 'Enhance and edit this image professionally';
   input.value = '';
   input.style.height = 'auto';
 
@@ -502,24 +693,53 @@ async function sendMessage(fromVoice = false) {
     return;
   }
 
+  const attachedB64 = pendingUploadedBase64;
+  const attachedMime = pendingUploadedMime;
+  const attachedPreviewUrl = attachedB64 ? `data:${attachedMime};base64,${attachedB64}` : null;
+  clearUploadedPhoto();
+
   const chat = chats.find(c => c.id === currentChatId);
-  if (chat.messages.length === 0) chat.title = text.slice(0, 30);
-  chat.messages.push({ role: 'user', text });
-  appendBubble('user', text);
+  if (chat.messages.length === 0) chat.title = finalPrompt.slice(0, 30);
+  chat.messages.push({ role: 'user', text: finalPrompt, userImgUrl: attachedPreviewUrl });
+  appendBubble('user', finalPrompt, false, null, attachedPreviewUrl);
   saveChats();
 
+  showThinking();
+
+  const isImgRequest = !!attachedB64 || /(generate|create|draw|make|design|edit)\s+(an?\s+)?(image|photo|picture|art|wallpaper|logo|poster)|(image|photo|tasveer|chitra|logo|wallpaper)\s+(banao|bana\s*do|edit|badlo|generate)/i.test(finalPrompt);
+  if (isImgRequest) {
+    try {
+      const imgDataUrl = await generateOrEditImage(apiKey, finalPrompt, attachedB64, attachedMime);
+      removeThinking();
+      const reply = attachedB64 ? 'Aapki photo edit ho gayi hai:' : 'Aapki image taiyar hai:';
+      chat.messages.push({ role: 'ai', text: reply, imageUrl: imgDataUrl });
+      saveChats();
+      appendBubble('ai', reply, false, imgDataUrl);
+      if (fromVoice && window.AndroidBridge) AndroidBridge.speak(reply);
+    } catch (err) {
+      removeThinking();
+      appendBubble('ai', 'Image Error: ' + err.message);
+    }
+    return;
+  }
+
   const userInfo = localStorage.getItem('saahin_user_info') || 'Not provided';
+  const appLang = localStorage.getItem('saahin_app_lang') || 'hi-IN';
   const allowedApps = JSON.parse(localStorage.getItem('saahin_allowed_apps') || '{}');
   const allowedList = Object.entries(allowedApps).map(([pkg, name]) => `${name} (${pkg})`).join(', ') || 'None';
 
-  const systemInstruction = `Tumhara naam Saahin (aur Mehnaz bhi) hai, ek intelligent female AI assistant.
+  const systemInstruction = `Tumhara naam Saahin (aur Mehnaz bhi) hai, ek intelligent female AI assistant. Selected Language Code: ${appLang}.
 Rules:
-1. User Hinglish, Hindi ya English mein baat karega, tumhe natural Hindi/Hinglish mein jawab dena hai.
+1. User ki selected language (${appLang}) mein natural aur clear jawab do.
 2. Har baat par 'haan' mat bolo. Pehle samjho ki user kya keh raha hai, logically analyze karo aur tabhi sahi salah do.
 3. Tum Termux, Linux aur coding ke expert ho. User jo bhi code maange, bina mana kiye poora code markdown block mein do.
 4. User ke baare mein jaankari: ${userInfo}
 5. Allowed Apps jinhe tum khol sakte ho: ${allowedList}
-6. Actions: [ACTION:PLAY_YOUTUBE|search_query], [ACTION:SEARCH_IN_APP|package_name|search_query|true], [ACTION:OPEN_APP|package_name], [ACTION:CALL|phone_number], [ACTION:CLICK|button_text], [ACTION:TORCH|ON] ya [ACTION:TORCH|OFF]`;
+6. Actions:
+   - YouTube video/song search + play: [ACTION:PLAY_YOUTUBE|search_query]
+   - Kisi bhi allowed app mein search/play: [ACTION:SEARCH_IN_APP|package_name|search_query|true]
+   - Screen video/reel controls: [ACTION:SCREEN|SCROLL_DOWN], [ACTION:SCREEN|SCROLL_UP], [ACTION:SCREEN|LIKE], [ACTION:SCREEN|SUBSCRIBE], [ACTION:SCREEN|SHARE], [ACTION:SCREEN|REPOST], [ACTION:SCREEN|COMMENT|comment_text], [ACTION:SCREEN|PLAY_HINT|video_title_or_hint]
+   - App open: [ACTION:OPEN_APP|package_name], Call: [ACTION:CALL|phone_number], Torch: [ACTION:TORCH|ON]`;
 
   const contents = chat.messages.slice(-10).map(m => ({
     role: m.role === 'user' ? 'user' : 'model',
@@ -550,6 +770,7 @@ Rules:
       });
       data = await res2.json();
     }
+    removeThinking();
     if (data.error) {
       appendBubble('ai', 'API Error: ' + data.error.message);
       return;
@@ -565,6 +786,7 @@ Rules:
     if (fromVoice && window.AndroidBridge) AndroidBridge.speak(reply);
     handleActionTag(reply);
   } catch (e) {
+    removeThinking();
     appendBubble('ai', 'Internet connection check karein: ' + e.message);
   }
 }
@@ -572,13 +794,16 @@ Rules:
 function handleActionTag(reply) {
   const match = reply.match(/\[ACTION:(.*?)\]/);
   if (!match || !window.AndroidBridge) return;
-  const [cmd, param] = match[1].split('|');
-  if (cmd === 'PLAY_YOUTUBE') AndroidBridge.playYouTube(param.trim());
-  else if (cmd === 'SEARCH_IN_APP') { const p = match[1].split('|'); AndroidBridge.searchInApp(p[1].trim(), (p[2]||'').trim(), (p[3]||'true').trim()==='true'); }
-  else if (cmd === 'OPEN_APP') AndroidBridge.openApp(param.trim());
-  else if (cmd === 'CALL') AndroidBridge.makeCall(param.trim());
-  else if (cmd === 'CLICK') AndroidBridge.clickOnScreen(param.trim());
-  else if (cmd === 'TORCH') AndroidBridge.toggleTorch(param.trim().toUpperCase() === 'ON');
+  const parts = match[1].split('|');
+  const cmd = parts[0].trim();
+  const param = (parts[1] || '').trim();
+  if (cmd === 'PLAY_YOUTUBE') AndroidBridge.playYouTube(param);
+  else if (cmd === 'SEARCH_IN_APP') AndroidBridge.searchInApp(param, (parts[2] || '').trim(), (parts[3] || 'true').trim() === 'true');
+  else if (cmd === 'SCREEN') AndroidBridge.screenCommand(param, (parts[2] || '').trim());
+  else if (cmd === 'OPEN_APP') AndroidBridge.openApp(param);
+  else if (cmd === 'CALL') AndroidBridge.makeCall(param);
+  else if (cmd === 'CLICK') AndroidBridge.clickOnScreen(param);
+  else if (cmd === 'TORCH') AndroidBridge.toggleTorch(param.toUpperCase() === 'ON');
 }
 
 init();
