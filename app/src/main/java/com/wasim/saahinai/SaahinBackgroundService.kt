@@ -424,6 +424,9 @@ Rules:
 2. Har baat par haan mat bolo, pehle samjho.
 CRITICAL PERMISSION RULE:
 - User ne tumhe Android Accessibility Service ke zariye screen par scroll, like, comment, share, repost, subscribe aur follow karne ki POORI ANUMATI (Full Permission) di hui hai.
+- Jab bhi user video/reel ko like, comment, share, subscribe, follow, repost ya screen scroll karne ko bole, KABHI MANA MAT KARO aur hamesha reply ke end mein action tag lagao.
+CRITICAL PERMISSION RULE:
+- User ne tumhe Android Accessibility Service ke zariye screen par scroll, like, comment, share, repost, subscribe aur follow karne ki POORI ANUMATI (Full Permission) di hui hai.
 - Jab bhi user video/reel ko like, comment, share, subscribe, follow, repost ya screen scroll karne ko bole, KABHI MANA MAT KARO aur kabhi mat bolo ki tumhare paas anumati nahi hai.
 - Hamesha turant action tag lagao:
   * Scroll niche/aage: [ACTION:SCREEN|SCROLL_DOWN]
@@ -482,11 +485,20 @@ CRITICAL PERMISSION RULE:
     }
 
     private fun handleAction(reply: String) {
-        val match = Regex("\\[ACTION:(.*?)\\]").find(reply) ?: return
-        val parts = match.groupValues[1].split("|")
-        if (parts.size < 2) return
-        val cmd = parts[0].trim()
-        val param = parts[1].trim()
+        val matches = Regex("\\[ACTION:(.*?)\\]").findAll(reply).toList()
+        if (matches.isEmpty()) return
+        var stepDelay = 0L
+        for (match in matches) {
+            val parts = match.groupValues[1].split("|")
+            if (parts.size < 2) continue
+            val cmd = parts[0].trim()
+            val param = parts[1].trim()
+            handler.postDelayed({ executeSingleAction(cmd, param, parts) }, stepDelay)
+            stepDelay += 1300L
+        }
+    }
+
+    private fun executeSingleAction(cmd: String, param: String, parts: List<String>) {
 
         if (cmd == "PLAY_YOUTUBE") {
             val encoded = URLEncoder.encode(param, "UTF-8")

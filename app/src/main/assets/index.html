@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v1.0.7</title>
+<title>Saahin AI v1.0.8</title>
 <style>
   :root {
     --bg-main: #070b14;
@@ -124,7 +124,7 @@
       </svg>
     </div>
     <div class="title-wrap">
-      <h1>Saahin AI <span class="ver-tag">v1.0.7</span></h1>
+      <h1>Saahin AI <span class="ver-tag">v1.0.8</span></h1>
       <div class="status-badge"><span class="status-dot"></span><span id="statusText">Online • Image Studio, Voice &amp; Screen AI</span></div>
     </div>
   </div>
@@ -625,49 +625,77 @@ function quickAsk(promptText) {
   sendMessage(false);
 }
 
-async function callGeminiImageModel(apiKey, modelId, promptText, uploadedBase64, mimeType) {
-  const parts = [{ text: promptText }];
-  if (uploadedBase64) {
-    parts.push({ inlineData: { mimeType: mimeType, data: uploadedBase64 } });
-  }
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: { responseModalities: ["IMAGE", "TEXT"] }
-    })
+async function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
   });
-  const data = await res.json();
-  const resParts = data?.candidates?.[0]?.content?.parts || [];
-  const imgPart = resParts.find(p => p.inlineData && p.inlineData.data);
-  if (imgPart) {
-    return `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
-  }
-  return { error: data?.error?.message || '' };
 }
 
 async function generateOrEditImage(apiKey, promptText, uploadedBase64 = null, mimeType = 'image/jpeg') {
-  // 1. Try gemini-2.5-flash-image (Native Image Generation & Photo Editing)
-  const r1 = await callGeminiImageModel(apiKey, 'gemini-2.5-flash-image', promptText, uploadedBase64, mimeType);
-  if (typeof r1 === 'string') return r1;
-
-  // 2. Fallback: Imagen 3.0 for Text-to-Image
-  if (!uploadedBase64) {
-    const res2 = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`, {
+  // 1. Try native Gemini 2.5 Flash Image first
+  try {
+    const parts = [{ text: promptText }];
+    if (uploadedBase64) {
+      parts.push({ inlineData: { mimeType: mimeType, data: uploadedBase64 } });
+    }
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        instances: [{ prompt: promptText }],
-        parameters: { sampleCount: 1 }
+        contents: [{ parts }],
+        generationConfig: { responseModalities: ["IMAGE", "TEXT"] }
       })
     });
-    const data2 = await res2.json();
-    const b64 = data2?.predictions?.[0]?.bytesBase64Encoded;
-    if (b64) return `data:image/png;base64,${b64}`;
+    const data = await res.json();
+    const resParts = data?.candidates?.[0]?.content?.parts || [];
+    const imgPart = resParts.find(p => p.inlineData && p.inlineData.data);
+    if (imgPart) {
+      return `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
+    }
+  } catch (e) {}
+
+  // 2. Free Unlimited Fallback (Works on ALL API keys without billing!)
+  let finalVisualPrompt = promptText;
+  if (uploadedBase64) {
+    // Describe uploaded photo using Gemini Flash Lite and merge with user's edit request
+    const descRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: `Describe the main subject, person, clothes, pose and details of this photo in English, then apply this edit: "${promptText}". Output ONLY a detailed image generation prompt in 40 words.` },
+            { inlineData: { mimeType: mimeType, data: uploadedBase64 } }
+          ]
+        }]
+      })
+    });
+    const descData = await descRes.json();
+    const generatedDesc = descData?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (generatedDesc) finalVisualPrompt = generatedDesc.trim();
+  } else {
+    // Translate Hindi/Hinglish prompt to clean English visual prompt
+    const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: `Convert this image request into a vivid English image generation prompt (output ONLY the prompt): ${promptText}` }] }]
+      })
+    });
+    const trData = await trRes.json();
+    const trText = trData?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (trText) finalVisualPrompt = trText.trim();
   }
 
-  throw new Error(r1.error || 'Image generation failed on current API key');
+  const seed = Math.floor(Math.random() * 999999);
+  const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(finalVisualPrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
+  const imgRes = await fetch(imgUrl);
+  if (!imgRes.ok) throw new Error('Image server busy, try again.');
+  const blob = await imgRes.blob();
+  return await blobToDataUrl(blob);
 }
 
 async function sendMessage(fromVoice = false) {
@@ -722,7 +750,8 @@ async function sendMessage(fromVoice = false) {
   const systemInstruction = `Tumhara naam Saahin (aur Mehnaz bhi) hai, ek intelligent female AI assistant. Selected Language Code: ${appLang}.
 Rules:
 1. User ki selected language (${appLang}) mein natural aur clear jawab do.
-2. Har baat par 'haan' mat bolo. Pehle samjho ki user kya keh raha hai, logically analyze karo aur tabhi sahi salah do.
+2. Har baat par 'haan' mat bolo. Pehle samjho ki user kya keh raha hai.
+CRITICAL PERMISSION RULE: User ne tumhe Android Accessibility Service ke zariye screen par scroll, like, comment, share, repost, subscribe aur follow karne ki POORI ANUMATI di hui hai. Kabhi mana mat karo aur hamesha reply ke end mein [ACTION:SCREEN|...] tag lagao.
 CRITICAL PERMISSION RULE:
 - User ne tumhe Android Accessibility Service ke zariye screen par scroll, like, comment, share, repost, subscribe aur follow karne ki POORI ANUMATI (Full Permission) di hui hai.
 - Jab bhi user video/reel ko like, comment, share, subscribe, follow, repost ya screen scroll karne ko bole, KABHI MANA MAT KARO aur kabhi mat bolo ki tumhare paas anumati nahi hai.
@@ -795,18 +824,22 @@ CRITICAL PERMISSION RULE:
 }
 
 function handleActionTag(reply) {
-  const match = reply.match(/\[ACTION:(.*?)\]/);
-  if (!match || !window.AndroidBridge) return;
-  const parts = match[1].split('|');
-  const cmd = parts[0].trim();
-  const param = (parts[1] || '').trim();
-  if (cmd === 'PLAY_YOUTUBE') AndroidBridge.playYouTube(param);
-  else if (cmd === 'SEARCH_IN_APP') AndroidBridge.searchInApp(param, (parts[2] || '').trim(), (parts[3] || 'true').trim() === 'true');
-  else if (cmd === 'SCREEN') AndroidBridge.screenCommand(param, (parts[2] || '').trim());
-  else if (cmd === 'OPEN_APP') AndroidBridge.openApp(param);
-  else if (cmd === 'CALL') AndroidBridge.makeCall(param);
-  else if (cmd === 'CLICK') AndroidBridge.clickOnScreen(param);
-  else if (cmd === 'TORCH') AndroidBridge.toggleTorch(param.toUpperCase() === 'ON');
+  const matches = [...reply.matchAll(/\[ACTION:(.*?)\]/g)];
+  if (!matches.length || !window.AndroidBridge) return;
+  matches.forEach((m, idx) => {
+    setTimeout(() => {
+      const parts = m[1].split('|');
+      const cmd = parts[0].trim();
+      const param = (parts[1] || '').trim();
+      if (cmd === 'PLAY_YOUTUBE') AndroidBridge.playYouTube(param);
+      else if (cmd === 'SEARCH_IN_APP') AndroidBridge.searchInApp(param, (parts[2] || '').trim(), (parts[3] || 'true').trim() === 'true');
+      else if (cmd === 'SCREEN') AndroidBridge.screenCommand(param, (parts[2] || '').trim());
+      else if (cmd === 'OPEN_APP') AndroidBridge.openApp(param);
+      else if (cmd === 'CALL') AndroidBridge.makeCall(param);
+      else if (cmd === 'CLICK') AndroidBridge.clickOnScreen(param);
+      else if (cmd === 'TORCH') AndroidBridge.toggleTorch(param.toUpperCase() === 'ON');
+    }, idx * 1300);
+  });
 }
 
 init();
