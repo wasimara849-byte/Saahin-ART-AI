@@ -198,8 +198,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     } else {
                         val errText = conn.errorStream?.bufferedReader()?.readText() ?: "Key/Quota error"; runOnUiThread { Toast.makeText(this@MainActivity, "ElevenLabs: $errText", Toast.LENGTH_LONG).show(); fallbackSpeak(clean) }
                     }
-                } catch (_: Exception) {
-                    val errText = conn.errorStream?.bufferedReader()?.readText() ?: "Key/Quota error"; runOnUiThread { Toast.makeText(this@MainActivity, "ElevenLabs: $errText", Toast.LENGTH_LONG).show(); fallbackSpeak(clean) }
+                } catch (e: Exception) {
+                    runOnUiThread { fallbackSpeak(clean) }
                 }
             }
         } else {
