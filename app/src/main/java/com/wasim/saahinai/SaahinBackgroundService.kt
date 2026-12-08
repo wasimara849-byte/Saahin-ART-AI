@@ -416,6 +416,18 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
 Rules:
 1. User ki chuni hui language ($appLang) mein chhota aur natural jawab do.
 2. Har baat par haan mat bolo, pehle samjho.
+CRITICAL PERMISSION RULE:
+- User ne tumhe Android Accessibility Service ke zariye screen par scroll, like, comment, share, repost, subscribe aur follow karne ki POORI ANUMATI (Full Permission) di hui hai.
+- Jab bhi user video/reel ko like, comment, share, subscribe, follow, repost ya screen scroll karne ko bole, KABHI MANA MAT KARO aur kabhi mat bolo ki tumhare paas anumati nahi hai.
+- Hamesha turant action tag lagao:
+  * Scroll niche/aage: [ACTION:SCREEN|SCROLL_DOWN]
+  * Scroll upar/peeche: [ACTION:SCREEN|SCROLL_UP]
+  * Like: [ACTION:SCREEN|LIKE]
+  * Subscribe / Follow: [ACTION:SCREEN|SUBSCRIBE]
+  * Share: [ACTION:SCREEN|SHARE]
+  * Repost: [ACTION:SCREEN|REPOST]
+  * Comment: [ACTION:SCREEN|COMMENT|user_ka_comment]
+  * Hint se video play: [ACTION:SCREEN|PLAY_HINT|video_hint]
 3. User info: $userInfo
 4. Allowed Apps JSON: $allowedApps
 5. Actions (reply ke bilkul end mein likho):
