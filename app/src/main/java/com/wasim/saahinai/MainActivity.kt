@@ -90,15 +90,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            applyFemaleHindiVoice()
+            applySelectedFemaleVoice()
         }
     }
 
-    private fun applyFemaleHindiVoice() {
+    private fun applySelectedFemaleVoice() {
+        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+        val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
         tts?.setLanguage(Locale("hi", "IN"))
-        val pitch = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getFloat("voice_pitch", 1.22f)
-        tts?.setPitch(pitch)
-        val femaleVoice = tts?.voices?.firstOrNull { v ->
+
+        val femaleVoices = tts?.voices?.filter { v ->
             v.locale.language == "hi" && (
                 v.name.contains("female", true) ||
                 v.name.contains("hi-in-x-hia", true) ||
@@ -106,8 +107,51 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 v.name.contains("hi-in-x-hie", true) ||
                 v.name.contains("hin-x-end", true)
             )
+        } ?: emptyList()
+
+        when (preset) {
+            "mehnaz_soft" -> {
+                if (femaleVoices.size > 1) tts?.voice = femaleVoices[1]
+                else if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
+                tts?.setPitch(1.26f)
+                tts?.setSpeechRate(0.96f)
+            }
+            "aria_expressive" -> {
+                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices.last()
+                tts?.setPitch(1.18f)
+                tts?.setSpeechRate(1.05f)
+            }
+            "kavya_sweet" -> {
+                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
+                tts?.setPitch(1.36f)
+                tts?.setSpeechRate(1.02f)
+            }
+            "zoya_calm" -> {
+                if (femaleVoices.size > 1) tts?.voice = femaleVoices[1]
+                else if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
+                tts?.setPitch(1.06f)
+                tts?.setSpeechRate(0.92f)
+            }
+            else -> {
+                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
+                tts?.setPitch(1.18f)
+                tts?.setSpeechRate(1.0f)
+            }
         }
-        if (femaleVoice != null) tts?.voice = femaleVoice
+    }
+
+    private fun getActiveElevenVoiceId(): String {
+        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+        val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
+        val customId = prefs.getString("eleven_voice_id", "PStJ2DzQnh8zxG5PDf1s")?.trim() ?: "PStJ2DzQnh8zxG5PDf1s"
+        return when (preset) {
+            "saahin_natural" -> "PStJ2DzQnh8zxG5PDf1s"
+            "mehnaz_soft" -> "9BWtsMINqrJLrRacOk9x"
+            "aria_expressive" -> "EXAVITQu4vr4xnSDxMaL"
+            "kavya_sweet" -> "21m00Tcm4TlvDq8ikWAM"
+            "zoya_calm" -> "Xb7hH8MSUJpSbSDYk0k2"
+            else -> if (customId.isNotEmpty()) customId else "PStJ2DzQnh8zxG5PDf1s"
+        }
     }
 
     private fun playWakeSound() {
@@ -126,7 +170,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
         val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
-        val voiceId = prefs.getString("eleven_voice_id", "PStJ2DzQnh8zxG5PDf1s")?.trim().let { if (it.isNullOrEmpty()) "PStJ2DzQnh8zxG5PDf1s" else it }
+        val voiceId = getActiveElevenVoiceId()
 
         if (elKey.isNotEmpty()) {
             thread {
@@ -160,11 +204,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             } catch (_: Exception) { fallbackSpeak(clean) }
                         }
                     } else {
-                        val err = conn.errorStream?.bufferedReader()?.readText() ?: "Voice Error"
-                        runOnUiThread {
-                            Toast.makeText(this@MainActivity, "ElevenLabs: $err", Toast.LENGTH_SHORT).show()
-                            fallbackSpeak(clean)
-                        }
+                        runOnUiThread { fallbackSpeak(clean) }
                     }
                 } catch (_: Exception) {
                     runOnUiThread { fallbackSpeak(clean) }
@@ -176,7 +216,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun fallbackSpeak(clean: String) {
-        applyFemaleHindiVoice()
+        applySelectedFemaleVoice()
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_tts")
     }
 
@@ -186,19 +226,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     inner class AndroidBridge {
         @JavascriptInterface
-        fun setVoicePitch(pitch: Float) {
-            getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit().putFloat("voice_pitch", pitch).apply()
-            runOnUiThread { applyFemaleHindiVoice() }
+        fun setVoicePreset(preset: String) {
+            getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit().putString("voice_preset", preset).apply()
+            runOnUiThread { applySelectedFemaleVoice() }
         }
 
         @JavascriptInterface
-        fun syncSettings(apiKey: String, userInfo: String, allowedAppsJson: String, elevenKey: String, elevenVoiceId: String) {
+        fun testCurrentVoice() {
+            runOnUiThread {
+                speakText("Namaste! Meri aawaz ab set ho gayi hai. Bataiye main aapki kya madad karun?")
+            }
+        }
+
+        @JavascriptInterface
+        fun syncSettings(apiKey: String, userInfo: String, allowedAppsJson: String, elevenKey: String, elevenVoiceId: String, voicePreset: String) {
             getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit()
                 .putString("api_key", apiKey)
                 .putString("user_info", userInfo)
                 .putString("allowed_apps", allowedAppsJson)
                 .putString("eleven_key", elevenKey)
                 .putString("eleven_voice_id", elevenVoiceId)
+                .putString("voice_preset", voicePreset)
                 .apply()
         }
 

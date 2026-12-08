@@ -56,7 +56,6 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
     private val handler = Handler(Looper.getMainLooper())
     private var isActiveConversation = false
     private var isSpeakingNow = false
-    private var isListeningNow = false
 
     private val rippleRunnable = object : Runnable {
         override fun run() {
@@ -77,18 +76,18 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         startForegroundNotification()
         tts = TextToSpeech(this, this, "com.google.android.tts")
         setupFloatingCyanBall()
-        initAndStartListening()
+        scheduleListen(200)
     }
 
     private fun startForegroundNotification() {
         val channelId = "saahin_wake_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "Saahin Hands-Free Wake", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(channelId, "Saahin & Mehnaz Hands-Free Wake", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
         val notification: Notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("Saahin AI Listening")
-            .setContentText("Kisi bhi screen par 'Hey Saahin' bolein...")
+            .setContentTitle("Saahin AI Active")
+            .setContentText("Say 'Hey Saahin', 'OK Saahin', 'Hello Saahin' or 'Wake up Mehnaz'")
             .setSmallIcon(R.drawable.ic_saahin_logo)
             .setOngoing(true)
             .build()
@@ -97,7 +96,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            applyFemaleHindiVoice()
+            applySelectedFemaleVoice()
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     isSpeakingNow = true
@@ -118,11 +117,12 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun applyFemaleHindiVoice() {
+    private fun applySelectedFemaleVoice() {
+        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+        val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
         tts?.setLanguage(Locale("hi", "IN"))
-        val pitch = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getFloat("voice_pitch", 1.22f)
-        tts?.setPitch(pitch)
-        val femaleVoice = tts?.voices?.firstOrNull { v ->
+
+        val femaleVoices = tts?.voices?.filter { v ->
             v.locale.language == "hi" && (
                 v.name.contains("female", true) ||
                 v.name.contains("hi-in-x-hia", true) ||
@@ -130,8 +130,51 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                 v.name.contains("hi-in-x-hie", true) ||
                 v.name.contains("hin-x-end", true)
             )
+        } ?: emptyList()
+
+        when (preset) {
+            "mehnaz_soft" -> {
+                if (femaleVoices.size > 1) tts?.voice = femaleVoices[1]
+                else if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
+                tts?.setPitch(1.26f)
+                tts?.setSpeechRate(0.96f)
+            }
+            "aria_expressive" -> {
+                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices.last()
+                tts?.setPitch(1.18f)
+                tts?.setSpeechRate(1.05f)
+            }
+            "kavya_sweet" -> {
+                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
+                tts?.setPitch(1.36f)
+                tts?.setSpeechRate(1.02f)
+            }
+            "zoya_calm" -> {
+                if (femaleVoices.size > 1) tts?.voice = femaleVoices[1]
+                else if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
+                tts?.setPitch(1.06f)
+                tts?.setSpeechRate(0.92f)
+            }
+            else -> {
+                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
+                tts?.setPitch(1.18f)
+                tts?.setSpeechRate(1.0f)
+            }
         }
-        if (femaleVoice != null) tts?.voice = femaleVoice
+    }
+
+    private fun getActiveElevenVoiceId(): String {
+        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+        val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
+        val customId = prefs.getString("eleven_voice_id", "PStJ2DzQnh8zxG5PDf1s")?.trim() ?: "PStJ2DzQnh8zxG5PDf1s"
+        return when (preset) {
+            "saahin_natural" -> "PStJ2DzQnh8zxG5PDf1s"
+            "mehnaz_soft" -> "9BWtsMINqrJLrRacOk9x"
+            "aria_expressive" -> "EXAVITQu4vr4xnSDxMaL"
+            "kavya_sweet" -> "21m00Tcm4TlvDq8ikWAM"
+            "zoya_calm" -> "Xb7hH8MSUJpSbSDYk0k2"
+            else -> if (customId.isNotEmpty()) customId else "PStJ2DzQnh8zxG5PDf1s"
+        }
     }
 
     private fun setupFloatingCyanBall() {
@@ -210,7 +253,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                 speechRecognizer?.destroy()
                 speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
                 speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) { isListeningNow = true }
+                    override fun onReadyForSpeech(params: Bundle?) {}
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(rmsdB: Float) {
                         if (isActiveConversation && rmsdB > 2f) {
@@ -220,13 +263,12 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                         }
                     }
                     override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() { isListeningNow = false }
+                    override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
-                        isListeningNow = false
-                        scheduleListen(350)
+                        val waitMs = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1100L else 350L
+                        scheduleListen(waitMs)
                     }
                     override fun onResults(results: Bundle?) {
-                        isListeningNow = false
                         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
                         val joined = matches.joinToString(" ").lowercase(Locale.getDefault())
                         val best = matches.firstOrNull() ?: ""
@@ -235,9 +277,8 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
                         val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.lowercase(Locale.getDefault()) ?: ""
-                        if (partial.contains("saahin") || partial.contains("sahin") || partial.contains("साहिन") || partial.contains("शाहीन")) {
-                            showBall()
-                        }
+                        val triggers = listOf("saahin", "sahin", "shahin", "saain", "mehnaz", "mahnaz", "साहिन", "सहीन", "शाहीन", "मेहनाज", "मेहनाज़")
+                        if (triggers.any { partial.contains(it) }) showBall()
                     }
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
@@ -246,7 +287,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
                 }
                 speechRecognizer?.startListening(intent)
             } catch (_: Exception) {
@@ -262,26 +303,33 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
 
     private fun processVoice(spoken: String, allAlternativesLower: String) {
         val lower = spoken.lowercase(Locale.getDefault())
-        if (lower.contains("bye saahin") || lower.contains("band karo") || lower.contains("chup raho")) {
+        if (lower.contains("bye saahin") || lower.contains("bye mehnaz") || lower.contains("band karo") || lower.contains("chup raho")) {
             hideBall()
-            speak("Thik hai, jab zaroorat ho Hey Saahin bolna.")
+            speak("Thik hai, jab zaroorat ho mujhe bula lena.")
             return
         }
 
-        val wakeWords = listOf("hey saahin", "saahin", "hey sahin", "sahin", "hey shahin", "shahin", "साहिन", "हे साहिन", "शाहीन")
+        val wakeWords = listOf(
+            "hey saahin", "ok saahin", "okay saahin", "hello saahin", "saahin",
+            "hey sahin", "ok sahin", "hello sahin", "sahin", "shahin", "saain",
+            "wake up mehnaz", "wakeup mehnaz", "wake up mahnaz", "mehnaz", "mahnaz",
+            "हे साहिन", "ओके साहिन", "हेलो साहिन", "साहिन", "सहीन", "शाहीन",
+            "वेक अप मेहनाज", "वेक अप मेहनाज़", "मेहनाज", "मेहनाज़"
+        )
         val hasWake = wakeWords.any { allAlternativesLower.contains(it) }
 
         if (!isActiveConversation && !hasWake) {
-            scheduleListen(250)
+            scheduleListen(280)
             return
         }
 
         showBall()
         isActiveConversation = true
-        val wakeRegex = Regex("(?i)(hey\\s*saahin|saahin|hey\\s*sahin|sahin|hey\\s*shahin|shahin|हे\\s*साहिन|साहिन|शाहीन)")
+        val wakeRegex = Regex("(?i)(hey\\s*|ok\\s*|okay\\s*|hello\\s*|hai\\s*|he\\s*|wake\\s*up\\s*|वेक\\s*अप\\s*|हे\\s*|ओके\\s*|हेलो\\s*)?(saahin|sahin|shahin|saain|sain|shaheen|mehnaz|mahnaz|साहिन|सहीन|शाहीन|मेहनाज|मेहनाज़)")
         val cleaned = spoken.replace(wakeRegex, "").trim()
         if (cleaned.isEmpty()) {
-            speak("Haan boliye, main sun rahi hoon.")
+            val isMehnaz = allAlternativesLower.contains("mehnaz") || allAlternativesLower.contains("mahnaz") || allAlternativesLower.contains("मेहनाज") || allAlternativesLower.contains("मेहनाज़")
+            speak(if (isMehnaz) "Ji boliye, Mehnaz sun rahi hai." else "Ji boliye, main sun rahi hoon.")
             return
         }
         askGeminiInBackground(cleaned)
@@ -300,7 +348,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
 
         thread {
             try {
-                val sysPrompt = """Tumhara naam Saahin (female AI assistant) hai. User tumse floating voice ball se baat kar raha hai.
+                val sysPrompt = """Tumhara naam Saahin (aur Mehnaz bhi) hai, ek smart female AI assistant. User tumse floating voice ball se baat kar raha hai.
 Rules:
 1. Natural Hindi/Hinglish mein chhota aur clear jawab do.
 2. Har baat par haan mat bolo, pehle samjho.
@@ -357,9 +405,8 @@ Rules:
                 setPackage("com.google.android.youtube")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            try {
-                startActivity(ytIntent)
-            } catch (_: Exception) {
+            try { startActivity(ytIntent) }
+            catch (_: Exception) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 })
@@ -391,7 +438,7 @@ Rules:
 
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
         val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
-        val voiceId = prefs.getString("eleven_voice_id", "PStJ2DzQnh8zxG5PDf1s")?.trim().let { if (it.isNullOrEmpty()) "PStJ2DzQnh8zxG5PDf1s" else it }
+        val voiceId = getActiveElevenVoiceId()
 
         if (elKey.isNotEmpty()) {
             thread {
@@ -440,7 +487,7 @@ Rules:
     }
 
     private fun fallbackTts(clean: String) {
-        applyFemaleHindiVoice()
+        applySelectedFemaleVoice()
         val params = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "saahin_bg") }
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, params, "saahin_bg")
     }

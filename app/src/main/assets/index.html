@@ -3,86 +3,89 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI Pro</title>
+<title>Saahin AI v1.0.3</title>
 <style>
   :root {
     --bg-main: #070b14;
-    --bg-card: rgba(17, 24, 39, 0.85);
+    --bg-card: rgba(17, 24, 39, 0.88);
     --bg-solid: #0f172a;
     --accent: #00e5ff;
     --accent-soft: rgba(0, 229, 255, 0.14);
     --accent-glow: rgba(0, 229, 255, 0.45);
     --text-main: #f8fafc;
     --text-sub: #94a3b8;
-    --border-col: rgba(255, 255, 255, 0.1);
+    --border-col: rgba(255, 255, 255, 0.11);
     --user-bubble: linear-gradient(135deg, rgba(0,229,255,0.18), rgba(124,58,237,0.22));
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { background: var(--bg-main); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; transition: all 0.3s ease; }
+  body { background: var(--bg-main); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; transition: background 0.3s, color 0.3s; }
+  svg.ico { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
-  /* Top Glass Header */
+  /* Header */
   .header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: var(--bg-card); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border-col); z-index: 20; }
   .brand { display: flex; align-items: center; gap: 12px; }
   .logo-ring { width: 40px; height: 40px; border-radius: 50%; padding: 2px; background: linear-gradient(135deg, var(--accent), #a855f7); box-shadow: 0 0 15px var(--accent-glow); display: flex; align-items: center; justify-content: center; }
   .logo-ring svg { width: 100%; height: 100%; border-radius: 50%; background: #080c14; }
-  .title-wrap h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
-  .status-badge { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #10b981; margin-top: 2px; }
+  .title-wrap h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; display: flex; align-items: center; gap: 6px; }
+  .ver-tag { font-size: 10px; color: var(--accent); border: 1px solid var(--accent); padding: 1px 6px; border-radius: 4px; font-weight: 600; }
+  .status-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #10b981; margin-top: 2px; }
   .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; }
 
-  .hf-pill { font-size: 11.5px; font-weight: 600; padding: 7px 13px; border-radius: 99px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); cursor: pointer; transition: all 0.25s; }
+  .hf-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; padding: 7px 13px; border-radius: 99px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); cursor: pointer; transition: all 0.25s; }
   .hf-pill.active { background: var(--accent); color: #000; box-shadow: 0 0 16px var(--accent-glow); }
 
-  /* Floating Side Dot */
-  .side-dot { position: fixed; left: 12px; top: 84px; width: 36px; height: 36px; border-radius: 50%; background: var(--bg-card); backdrop-filter: blur(10px); border: 1.5px solid var(--accent); box-shadow: 0 4px 16px var(--accent-glow); display: flex; align-items: center; justify-content: center; z-index: 100; cursor: pointer; transition: transform 0.2s; }
-  .side-dot:active { transform: scale(0.9); }
+  /* Left Floating Dot */
+  .side-dot { position: fixed; left: 12px; top: 84px; width: 36px; height: 36px; border-radius: 50%; background: var(--bg-card); backdrop-filter: blur(10px); border: 1.5px solid var(--accent); box-shadow: 0 4px 16px var(--accent-glow); display: flex; align-items: center; justify-content: center; z-index: 100; cursor: pointer; }
   .side-dot span { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 
-  /* Pro Drawer */
-  .drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); display: none; z-index: 150; }
+  /* Drawer */
+  .drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.62); backdrop-filter: blur(4px); display: none; z-index: 150; }
   .drawer { position: fixed; left: 0; top: 0; bottom: 0; width: 290px; background: var(--bg-solid); border-right: 1px solid var(--border-col); padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; z-index: 160; transform: translateX(-100%); transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1); }
   .drawer.open { transform: translateX(0); }
   .drawer-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--border-col); }
-  .drawer-btn { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-col); background: rgba(128,128,128,0.07); color: var(--text-main); text-align: left; font-size: 13.5px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: 0.2s; }
+  .drawer-btn { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-col); background: rgba(128,128,128,0.07); color: var(--text-main); text-align: left; font-size: 13.5px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 10px; }
   .drawer-btn:active { background: var(--accent); color: #000; }
   .history-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-sub); margin-top: 8px; }
   .history-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
   .history-item { padding: 10px 12px; border-radius: 10px; background: rgba(128,128,128,0.06); font-size: 13px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 
-  /* Chat Area & Quick Chips */
+  /* Chat Area */
   .chat-box { flex: 1; overflow-y: auto; padding: 18px 16px 12px 54px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
-  .msg { max-width: 88%; padding: 13px 16px; border-radius: 18px; font-size: 14.5px; line-height: 1.55; word-wrap: break-word; animation: fadeIn 0.22s ease; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .msg { max-width: 88%; padding: 13px 16px; border-radius: 18px; font-size: 14.5px; line-height: 1.55; word-wrap: break-word; white-space: pre-wrap; }
   .msg.user { align-self: flex-end; background: var(--user-bubble); border: 1px solid var(--border-col); border-bottom-right-radius: 4px; }
-  .msg.ai { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border-col); border-bottom-left-radius: 4px; box-shadow: 0 4px 20px rgba(0,0,0,0.12); }
-  .search-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 11px; font-weight: 500; color: var(--accent); background: var(--accent-soft); padding: 3px 9px; border-radius: 99px; }
+  .msg.ai { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border-col); border-bottom-left-radius: 4px; }
+  .search-tag { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; font-size: 11px; font-weight: 500; color: var(--accent); background: var(--accent-soft); padding: 3px 9px; border-radius: 99px; }
 
-  pre { background: #04070d; padding: 12px; border-radius: 10px; overflow-x: auto; margin: 10px 0; border: 1px solid rgba(255,255,255,0.12); position: relative; }
+  pre { background: #04070d; padding: 12px; border-radius: 10px; overflow-x: auto; margin: 10px 0; border: 1px solid rgba(255,255,255,0.12); position: relative; white-space: pre; }
   code { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #38bdf8; }
   .copy-btn { position: absolute; right: 8px; top: 8px; background: var(--accent); color: #000; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
 
-  /* Quick Action Chips */
+  /* Quick Chips */
   .chips-bar { display: flex; gap: 8px; overflow-x: auto; padding: 6px 14px; scrollbar-width: none; }
   .chips-bar::-webkit-scrollbar { display: none; }
-  .chip { white-space: nowrap; font-size: 12px; padding: 6px 12px; border-radius: 99px; background: var(--bg-card); border: 1px solid var(--border-col); color: var(--text-sub); cursor: pointer; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; padding: 6px 12px; border-radius: 99px; background: var(--bg-card); border: 1px solid var(--border-col); color: var(--text-sub); cursor: pointer; }
   .chip:active { border-color: var(--accent); color: var(--accent); }
 
-  /* Input Dock & Cyan Voice Ball */
-  .input-bar { padding: 10px 14px 16px; background: var(--bg-card); backdrop-filter: blur(16px); border-top: 1px solid var(--border-col); display: flex; align-items: center; gap: 16px; }
-  .input-pill { flex: 1; display: flex; align-items: center; background: rgba(128,128,128,0.1); border: 1px solid var(--border-col); border-radius: 99px; padding: 4px 6px 4px 14px; }
+  /* Multi-Line Input Dock + Spaced Cyan Voice Ball */
+  .input-bar { padding: 10px 14px 16px; background: var(--bg-card); backdrop-filter: blur(16px); border-top: 1px solid var(--border-col); display: flex; align-items: flex-end; gap: 20px; }
+  .input-pill { flex: 1; display: flex; align-items: flex-end; background: rgba(128,128,128,0.1); border: 1px solid var(--border-col); border-radius: 22px; padding: 6px 8px 6px 14px; gap: 8px; }
   .input-pill:focus-within { border-color: var(--accent); }
-  .text-input { flex: 1; background: transparent; border: none; color: var(--text-main); padding: 8px 6px; font-size: 14px; outline: none; }
-  .send-btn { background: var(--accent); border: none; color: #000; font-weight: bold; width: 36px; height: 36px; border-radius: 50%; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .cyan-ball { width: 50px; height: 50px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #a5f3fc, #00bcd4); border: none; box-shadow: 0 0 20px var(--accent-glow); color: #000; font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: transform 0.2s; }
+  .text-input { flex: 1; background: transparent; border: none; color: var(--text-main); padding: 6px 2px; font-size: 14px; line-height: 1.4; outline: none; resize: none; max-height: 120px; overflow-y: auto; }
+  .send-btn { background: var(--accent); border: none; color: #000; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .cyan-ball { width: 50px; height: 50px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #a5f3fc, #00bcd4); border: none; box-shadow: 0 0 20px var(--accent-glow); color: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: transform 0.2s; }
   .cyan-ball.listening { animation: ripplePulse 1.1s infinite; background: radial-gradient(circle, #fb7185, #e11d48); box-shadow: 0 0 26px rgba(225, 29, 72, 0.85); color: #fff; }
   @keyframes ripplePulse { 0% { transform: scale(1); } 50% { transform: scale(1.14); } 100% { transform: scale(1); } }
 
-  /* Fullscreen Pro Modals */
+  /* Modals */
   .modal { position: fixed; inset: 0; background: var(--bg-solid); color: var(--text-main); z-index: 200; display: none; flex-direction: column; overflow-y: auto; padding: 20px; gap: 18px; }
   .modal.open { display: flex; }
   .modal-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-col); padding-bottom: 14px; }
   .field-group { display: flex; flex-direction: column; gap: 8px; }
   .field-group label { font-size: 13px; color: var(--accent); font-weight: 600; }
-  .field-group input, .field-group textarea { background: rgba(128,128,128,0.08); border: 1px solid var(--border-col); color: var(--text-main); padding: 12px 14px; border-radius: 12px; font-size: 14px; outline: none; }
+  .field-group input, .field-group textarea, .field-group select { background: rgba(128,128,128,0.08); border: 1px solid var(--border-col); color: var(--text-main); padding: 12px 14px; border-radius: 12px; font-size: 14px; outline: none; }
+  .voice-row { display: flex; gap: 8px; }
+  .voice-row select { flex: 1; }
+  .test-voice-btn { padding: 0 16px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
   .theme-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
   .theme-swatch { height: 44px; border-radius: 12px; border: 2px solid var(--border-col); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
   .app-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: rgba(128,128,128,0.07); border: 1px solid var(--border-col); border-radius: 12px; margin-bottom: 8px; }
@@ -100,11 +103,14 @@
       </svg>
     </div>
     <div class="title-wrap">
-      <h1>Saahin AI <span style="font-size:10px; color:var(--accent); border:1px solid var(--accent); padding:1px 5px; border-radius:4px;">v1.0.2</span></h1>
-      <div class="status-badge"><span class="status-dot"></span>Online • Google Search Active</div>
+      <h1>Saahin AI <span class="ver-tag">v1.0.3</span></h1>
+      <div class="status-badge"><span class="status-dot"></span>Online • Search &amp; Wake Ready</div>
     </div>
   </div>
-  <button id="hfToggle" class="hf-pill" onclick="toggleHandsFree()">🎙️ Wake: OFF</button>
+  <button id="hfToggle" class="hf-pill" onclick="toggleHandsFree()">
+    <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+    <span id="hfLabel">Wake: OFF</span>
+  </button>
 </div>
 
 <!-- Left Floating Dot -->
@@ -115,11 +121,22 @@
 <div class="drawer" id="drawer">
   <div class="drawer-header">
     <span style="font-weight:700; font-size:17px; color:var(--accent);">Saahin Workspace</span>
-    <button onclick="closeDrawer()" style="background:none; border:none; color:var(--text-sub); font-size:18px;">✕</button>
+    <button onclick="closeDrawer()" style="background:none; border:none; color:var(--text-sub); cursor:pointer;">
+      <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
   </div>
-  <button class="drawer-btn" onclick="startNewChat()">➕ New Conversation</button>
-  <button class="drawer-btn" onclick="openSettingsModal()">⚙️ Settings, Profile & Themes</button>
-  <button class="drawer-btn" onclick="openAppsModal()">📱 App Access Control</button>
+  <button class="drawer-btn" onclick="startNewChat()">
+    <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    New Conversation
+  </button>
+  <button class="drawer-btn" onclick="openSettingsModal()">
+    <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    Settings, Voices &amp; Themes
+  </button>
+  <button class="drawer-btn" onclick="openAppsModal()">
+    <svg class="ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+    App Access Control
+  </button>
   <div class="history-label">Recent Chats</div>
   <div class="history-list" id="historyList"></div>
 </div>
@@ -127,30 +144,42 @@
 <!-- Chat Box -->
 <div class="chat-box" id="chatBox"></div>
 
-<!-- Quick Prompt Chips -->
+<!-- Quick Prompt Chips (Clean Vector Icons) -->
 <div class="chips-bar">
-  <div class="chip" onclick="if(window.AndroidBridge) AndroidBridge.openSystemPanel('WIFI')">📶 Wi-Fi Settings</div>
-  <div class="chip" onclick="if(window.AndroidBridge) AndroidBridge.openSystemPanel('ALARM')">⏰ Alarms</div>
-  <div class="chip" onclick="quickAsk('Termux mein background Python server chalane ka code do')">💻 Termux Server Code</div>
-  <div class="chip" onclick="quickAsk('Aaj ki top tech news search karke batao')">🌐 Live Tech News</div>
-  <div class="chip" onclick="quickAsk('Flashlight on karo')">🔦 Flashlight ON</div>
-  <div class="chip" onclick="quickAsk('Mere baare mein tumhe kya-kya pata hai?')">🧠 My Profile Check</div>
+  <div class="chip" onclick="quickAsk('YouTube open karke Techno Gamerz ki latest video play karo')">
+    <svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Play YouTube Video
+  </div>
+  <div class="chip" onclick="quickAsk('Termux mein background server chalane ka code do')">
+    <svg class="ico" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg> Termux Code
+  </div>
+  <div class="chip" onclick="if(window.AndroidBridge) AndroidBridge.openSystemPanel('WIFI')">
+    <svg class="ico" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg> Wi-Fi Panel
+  </div>
+  <div class="chip" onclick="quickAsk('Flashlight on karo')">
+    <svg class="ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Flashlight ON
+  </div>
 </div>
 
-<!-- Bottom Input + Cyan Voice Ball -->
+<!-- Multi-line Input Dock + Spaced Cyan Voice Ball -->
 <div class="input-bar">
   <div class="input-pill">
-    <input type="text" id="userInput" class="text-input" placeholder="Saahin se poochhein..." onkeypress="if(event.key==='Enter') sendMessage()">
-    <button class="send-btn" onclick="sendMessage()">➤</button>
+    <textarea id="userInput" class="text-input" rows="1" placeholder="Saahin se poochhein..." oninput="autoResizeInput(this)" onkeydown="handleInputKey(event)"></textarea>
+    <button class="send-btn" onclick="sendMessage()" title="Send">
+      <svg class="ico" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+    </button>
   </div>
-  <button id="cyanBall" class="cyan-ball" onclick="triggerVoiceBall()">🎙️</button>
+  <button id="cyanBall" class="cyan-ball" onclick="triggerVoiceBall()" title="Voice Input">
+    <svg class="ico" style="width:22px;height:22px;" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+  </button>
 </div>
 
 <!-- Settings Modal -->
 <div class="modal" id="settingsModal">
   <div class="modal-top">
-    <h3>⚙️ Settings & Personalization</h3>
-    <button onclick="closeModals()" style="background:none;border:none;color:var(--text-main);font-size:20px;">✕</button>
+    <h3>Settings &amp; Voice Studio</h3>
+    <button onclick="closeModals()" style="background:none;border:none;color:var(--text-main);cursor:pointer;">
+      <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
   </div>
 
   <div class="field-group">
@@ -159,35 +188,63 @@
   </div>
 
   <div class="field-group">
-    <label>2. Mere Baare Mein (Optional - User Profile)</label>
-    <textarea id="userInfoInput" rows="4" placeholder="Apna naam, kaam, shehar, pasand ya rules likhein taaki Saahin aapko hamesha yaad rakhe..."></textarea>
+    <label>2. Mere Baare Mein (User Profile)</label>
+    <textarea id="userInfoInput" rows="3" placeholder="Apna naam, pasand ya instructions likhein..."></textarea>
   </div>
 
   <div class="field-group">
-    <label>3. App & Chat Background Theme</label>
+    <label>3. Select AI Female Voice (6 Voices)</label>
+    <div class="voice-row">
+      <select id="voicePresetSelect" onchange="onVoicePresetChange(this.value)">
+        <option value="saahin_natural">1. Saahin Natural (Warm Female)</option>
+        <option value="mehnaz_soft">2. Mehnaz Soft (Melodic Female)</option>
+        <option value="aria_expressive">3. Aria Expressive (Clear Female)</option>
+        <option value="kavya_sweet">4. Kavya Sweet (High Pitch Female)</option>
+        <option value="zoya_calm">5. Zoya Calm (Deep Smooth Female)</option>
+        <option value="custom_eleven">6. Custom Cloned Voice ID</option>
+      </select>
+      <button type="button" class="test-voice-btn" onclick="testSelectedVoice()">
+        <svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Test
+      </button>
+    </div>
+    <input type="password" id="elevenKeyInput" placeholder="ElevenLabs API Key (Optional - sk_...)">
+    <input type="text" id="elevenVoiceIdInput" value="PStJ2DzQnh8zxG5PDf1s" placeholder="Custom Voice ID">
+    <button type="button" id="recSampleBtn" class="drawer-btn" onclick="recordVoiceSample()">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg>
+      <span id="recSampleLabel">Record 30s Voice Sample (Downloads)</span>
+    </button>
+  </div>
+
+  <div class="field-group">
+    <label>4. App &amp; Chat Background Theme</label>
     <div class="theme-grid">
-      <div class="theme-swatch" style="background:#000000; color:#fff;" onclick="applyTheme('#000000','rgba(18,18,18,0.9)','#0a0a0a','#00e5ff', false)">Black</div>
+      <div class="theme-swatch" style="background:#000000; color:#fff;" onclick="applyTheme('#000000','rgba(18,18,18,0.92)','#0a0a0a','#00e5ff', false)">Black</div>
       <div class="theme-swatch" style="background:#ffffff; color:#000;" onclick="applyTheme('#ffffff','rgba(248,250,252,0.95)','#f1f5f9','#0284c7', true)">White</div>
-      <div class="theme-swatch" style="background:#070b14;" onclick="applyTheme('#070b14','rgba(17,24,39,0.85)','#0f172a','#00e5ff', false)"></div>
-      <div class="theme-swatch" style="background:#14091f;" onclick="applyTheme('#14091f','rgba(34,16,54,0.85)','#1e0e30','#d946ef', false)"></div>
-      <div class="theme-swatch" style="background:#051814;" onclick="applyTheme('#051814','rgba(13,43,35,0.85)','#09241d','#10b981', false)"></div>
-      <div class="theme-swatch" style="background:#1c0a0e;" onclick="applyTheme('#1c0a0e','rgba(46,16,24,0.85)','#291016','#f43f5e', false)"></div>
-      <div class="theme-swatch" style="background:#09172a;" onclick="applyTheme('#09172a','rgba(21,40,66,0.85)','#10223b','#38bdf8', false)"></div>
-      <div class="theme-swatch" style="background:#1a1406;" onclick="applyTheme('#1a1406','rgba(46,36,13,0.85)','#261e0b','#f59e0b', false)"></div>
-      <div class="theme-swatch" style="background:#121212;" onclick="applyTheme('#121212','rgba(30,30,30,0.9)','#1a1a1a','#a3e635', false)"></div>
-      <div class="theme-swatch" style="background:#0d1326;" onclick="applyTheme('#0d1326','rgba(26,35,66,0.85)','#141d38','#818cf8', false)"></div>
+      <div class="theme-swatch" style="background:#070b14;" onclick="applyTheme('#070b14','rgba(17,24,39,0.88)','#0f172a','#00e5ff', false)"></div>
+      <div class="theme-swatch" style="background:#14091f;" onclick="applyTheme('#14091f','rgba(34,16,54,0.88)','#1e0e30','#d946ef', false)"></div>
+      <div class="theme-swatch" style="background:#051814;" onclick="applyTheme('#051814','rgba(13,43,35,0.88)','#09241d','#10b981', false)"></div>
+      <div class="theme-swatch" style="background:#1c0a0e;" onclick="applyTheme('#1c0a0e','rgba(46,16,24,0.88)','#291016','#f43f5e', false)"></div>
+      <div class="theme-swatch" style="background:#09172a;" onclick="applyTheme('#09172a','rgba(21,40,66,0.88)','#10223b','#38bdf8', false)"></div>
+      <div class="theme-swatch" style="background:#1a1406;" onclick="applyTheme('#1a1406','rgba(46,36,13,0.88)','#261e0b','#f59e0b', false)"></div>
+      <div class="theme-swatch" style="background:#121212;" onclick="applyTheme('#121212','rgba(30,30,30,0.92)','#1a1a1a','#a3e635', false)"></div>
+      <div class="theme-swatch" style="background:#0d1326;" onclick="applyTheme('#0d1326','rgba(26,35,66,0.88)','#141d38','#818cf8', false)"></div>
     </div>
   </div>
 
-  <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openAccessibilitySettings()">🔓 Enable Screen Automation (Accessibility)</button>
-  <button class="save-primary" onclick="saveSettings()">Save & Sync Profile</button>
+  <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openAccessibilitySettings()">
+    <svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    Enable Screen Automation (Accessibility)
+  </button>
+  <button class="save-primary" onclick="saveSettings()">Save &amp; Sync All Settings</button>
 </div>
 
 <!-- App Permissions Modal -->
 <div class="modal" id="appsModal">
   <div class="modal-top">
-    <h3>📱 App Access Control</h3>
-    <button onclick="closeModals()" style="background:none;border:none;color:var(--text-main);font-size:20px;">✕</button>
+    <h3>App Access Control</h3>
+    <button onclick="closeModals()" style="background:none;border:none;color:var(--text-main);cursor:pointer;">
+      <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
   </div>
   <p style="font-size:12.5px; color:var(--text-sub);">Sirf wahi apps ON rakhein jinhe Saahin aapke bolne par khol sake:</p>
   <div id="appsContainer"></div>
@@ -198,12 +255,38 @@ let chats = JSON.parse(localStorage.getItem('saahin_chats') || '[]');
 let currentChatId = null;
 let handsFree = false;
 
+function syncAllToAndroid() {
+  if (window.AndroidBridge && AndroidBridge.syncSettings) {
+    AndroidBridge.syncSettings(
+      (localStorage.getItem('saahin_api_key') || '').trim(),
+      (localStorage.getItem('saahin_user_info') || '').trim(),
+      localStorage.getItem('saahin_allowed_apps') || '{}',
+      (localStorage.getItem('saahin_eleven_key') || '').trim(),
+      (localStorage.getItem('saahin_eleven_voice_id') || 'PStJ2DzQnh8zxG5PDf1s').trim(),
+      localStorage.getItem('saahin_voice_preset') || 'saahin_natural'
+    );
+  }
+}
+
 function init() {
+  syncAllToAndroid();
   const savedTheme = JSON.parse(localStorage.getItem('saahin_theme') || 'null');
   if (savedTheme) applyTheme(savedTheme.bg, savedTheme.card, savedTheme.solid, savedTheme.accent, savedTheme.isLight, false);
   if (chats.length === 0) startNewChat();
   else loadChat(chats[0].id);
   renderHistory();
+}
+
+function autoResizeInput(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleInputKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage(false);
+  }
 }
 
 function applyTheme(bg, card, solid, accent, isLight = false, save = true) {
@@ -213,7 +296,7 @@ function applyTheme(bg, card, solid, accent, isLight = false, save = true) {
   document.documentElement.style.setProperty('--accent', accent);
   document.documentElement.style.setProperty('--text-main', isLight ? '#0f172a' : '#f8fafc');
   document.documentElement.style.setProperty('--text-sub', isLight ? '#475569' : '#94a3b8');
-  document.documentElement.style.setProperty('--border-col', isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.1)');
+  document.documentElement.style.setProperty('--border-col', isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.11)');
   document.documentElement.style.setProperty('--user-bubble', isLight ? '#e2e8f0' : 'linear-gradient(135deg, rgba(0,229,255,0.18), rgba(124,58,237,0.22))');
   if (save) localStorage.setItem('saahin_theme', JSON.stringify({ bg, card, solid, accent, isLight }));
 }
@@ -233,19 +316,49 @@ function openSettingsModal() {
   closeDrawer();
   document.getElementById('apiKeyInput').value = localStorage.getItem('saahin_api_key') || '';
   document.getElementById('userInfoInput').value = localStorage.getItem('saahin_user_info') || '';
+  document.getElementById('elevenKeyInput').value = localStorage.getItem('saahin_eleven_key') || '';
+  document.getElementById('elevenVoiceIdInput').value = localStorage.getItem('saahin_eleven_voice_id') || 'PStJ2DzQnh8zxG5PDf1s';
+  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'saahin_natural';
   document.getElementById('settingsModal').classList.add('open');
 }
 
-function saveSettings() {
-  const key = document.getElementById('apiKeyInput').value.trim();
-  const info = document.getElementById('userInfoInput').value.trim();
-  localStorage.setItem('saahin_api_key', key);
-  localStorage.setItem('saahin_user_info', info);
-  if (window.AndroidBridge) {
-    AndroidBridge.syncSettings(key, info, localStorage.getItem('saahin_allowed_apps') || '{}');
+function onVoicePresetChange(val) {
+  localStorage.setItem('saahin_voice_preset', val);
+  if (window.AndroidBridge) AndroidBridge.setVoicePreset(val);
+}
+
+function testSelectedVoice() {
+  syncAllToAndroid();
+  if (window.AndroidBridge) AndroidBridge.testCurrentVoice();
+}
+
+function recordVoiceSample() {
+  if (!window.AndroidBridge) return;
+  const res = AndroidBridge.toggleSampleRecording();
+  const btn = document.getElementById('recSampleBtn');
+  const lbl = document.getElementById('recSampleLabel');
+  if (res === 'RECORDING') {
+    lbl.textContent = 'Recording... Stop karne ke liye tap karein';
+    btn.style.borderColor = '#f43f5e';
+    btn.style.color = '#f43f5e';
+  } else if (res === 'SAVED') {
+    lbl.textContent = 'Saved: Downloads/My_Voice_Clone_Sample.m4a';
+    btn.style.borderColor = '#10b981';
+    btn.style.color = '#10b981';
+  } else {
+    alert(res);
   }
+}
+
+function saveSettings() {
+  localStorage.setItem('saahin_api_key', document.getElementById('apiKeyInput').value.trim());
+  localStorage.setItem('saahin_user_info', document.getElementById('userInfoInput').value.trim());
+  localStorage.setItem('saahin_eleven_key', document.getElementById('elevenKeyInput').value.trim());
+  localStorage.setItem('saahin_eleven_voice_id', document.getElementById('elevenVoiceIdInput').value.trim());
+  localStorage.setItem('saahin_voice_preset', document.getElementById('voicePresetSelect').value);
+  syncAllToAndroid();
   closeModals();
-  alert('Settings aur Profile save ho gayi hain!');
+  alert('Settings, Voice aur Profile save ho gaye hain!');
 }
 
 function openAppsModal() {
@@ -270,11 +383,8 @@ function toggleAppPerm(pkg, name, isAllowed) {
   const allowed = JSON.parse(localStorage.getItem('saahin_allowed_apps') || '{}');
   if (isAllowed) allowed[pkg] = name;
   else delete allowed[pkg];
-  const jsonStr = JSON.stringify(allowed);
-  localStorage.setItem('saahin_allowed_apps', jsonStr);
-  if (window.AndroidBridge) {
-    AndroidBridge.syncSettings(localStorage.getItem('saahin_api_key') || '', localStorage.getItem('saahin_user_info') || '', jsonStr);
-  }
+  localStorage.setItem('saahin_allowed_apps', JSON.stringify(allowed));
+  syncAllToAndroid();
 }
 
 function closeModals() {
@@ -297,7 +407,7 @@ function loadChat(id) {
   const box = document.getElementById('chatBox');
   box.innerHTML = '';
   if (chat && chat.messages.length === 0) {
-    appendBubble('ai', 'Namaste! Main Saahin hoon. Mujhse Hindi, Hinglish ya English mein kuchh bhi poochhein, Termux code banwayein, ya "Wake: ON" karke kisi bhi screen par "Hey Saahin" bolein.');
+    appendBubble('ai', 'Namaste! Main Saahin hoon. Wake ON karke aap mujhe "Hey Saahin", "OK Saahin", "Hello Saahin" ya "Wake up Mehnaz" bolkar kisi bhi screen se bula sakte hain.');
   } else if (chat) {
     chat.messages.forEach(m => appendBubble(m.role, m.text, m.searched));
   }
@@ -320,19 +430,20 @@ function saveChats() { localStorage.setItem('saahin_chats', JSON.stringify(chats
 function formatMessage(text) {
   let html = text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
   html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (m, lang, code) => {
-    return `<pre><button class="copy-btn" style="right:68px;" onclick="runTermuxCode(this)">▶ Termux</button><button class="copy-btn" onclick="copyCode(this)">Copy</button><code>${code}</code></pre>`;
+    return `<pre><button class="copy-btn" style="right:68px;" onclick="runTermuxCode(this)">Termux</button><button class="copy-btn" onclick="copyCode(this)">Copy</button><code>${code}</code></pre>`;
   });
-  return html.replace(/\n/g, '<br>');
+  return html;
 }
 
 function runTermuxCode(btn) {
   const code = btn.parentElement.querySelector('code').innerText;
   if (window.AndroidBridge) AndroidBridge.runInTermux(code);
 }
+
 function copyCode(btn) {
   const code = btn.nextElementSibling.innerText;
   navigator.clipboard.writeText(code);
-  btn.textContent = 'Copied!';
+  btn.textContent = 'Copied';
   setTimeout(() => btn.textContent = 'Copy', 1500);
 }
 
@@ -341,7 +452,8 @@ function appendBubble(role, text, searched = false) {
   const div = document.createElement('div');
   div.className = `msg ${role}`;
   const cleanDisplay = text.replace(/\[ACTION:.*?\]/g, '').trim();
-  div.innerHTML = formatMessage(cleanDisplay) + (searched ? '<br><span class="search-tag">🌐 Google Search Verified</span>' : '');
+  const searchBadge = searched ? '<div class="search-tag"><svg class="ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Google Search Verified</div>' : '';
+  div.innerHTML = formatMessage(cleanDisplay) + searchBadge;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
 }
@@ -349,8 +461,9 @@ function appendBubble(role, text, searched = false) {
 function toggleHandsFree() {
   handsFree = !handsFree;
   const btn = document.getElementById('hfToggle');
-  btn.textContent = handsFree ? '🎙️ Wake: ON' : '🎙️ Wake: OFF';
+  document.getElementById('hfLabel').textContent = handsFree ? 'Wake: ON' : 'Wake: OFF';
   btn.classList.toggle('active', handsFree);
+  syncAllToAndroid();
   if (window.AndroidBridge) AndroidBridge.setBackgroundWake(handsFree);
 }
 
@@ -363,12 +476,16 @@ function onVoiceStateChange(listening) {
 }
 
 function onVoiceInputReceived(spokenText) {
-  document.getElementById('userInput').value = spokenText;
+  const el = document.getElementById('userInput');
+  el.value = spokenText;
+  autoResizeInput(el);
   sendMessage(true);
 }
 
 function quickAsk(promptText) {
-  document.getElementById('userInput').value = promptText;
+  const el = document.getElementById('userInput');
+  el.value = promptText;
+  autoResizeInput(el);
   sendMessage(false);
 }
 
@@ -377,6 +494,7 @@ async function sendMessage(fromVoice = false) {
   const text = input.value.trim();
   if (!text) return;
   input.value = '';
+  input.style.height = 'auto';
 
   const apiKey = (localStorage.getItem('saahin_api_key') || '').trim();
   if (!apiKey) {
@@ -394,7 +512,7 @@ async function sendMessage(fromVoice = false) {
   const allowedApps = JSON.parse(localStorage.getItem('saahin_allowed_apps') || '{}');
   const allowedList = Object.entries(allowedApps).map(([pkg, name]) => `${name} (${pkg})`).join(', ') || 'None';
 
-  const systemInstruction = `Tumhara naam Saahin (female AI assistant) hai.
+  const systemInstruction = `Tumhara naam Saahin (aur Mehnaz bhi) hai, ek intelligent female AI assistant.
 Rules:
 1. User Hinglish, Hindi ya English mein baat karega, tumhe natural Hindi/Hinglish mein jawab dena hai.
 2. Har baat par 'haan' mat bolo. Pehle samjho ki user kya keh raha hai, logically analyze karo aur tabhi sahi salah do.
