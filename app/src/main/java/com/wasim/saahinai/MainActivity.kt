@@ -356,14 +356,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         @JavascriptInterface
         fun playYouTube(query: String) {
-            SaahinAccessibilityService.pendingAutoPlayYouTube = true
             val encoded = URLEncoder.encode(query, "UTF-8")
             val ytIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
                 setPackage("com.google.android.youtube")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
-            try { startActivity(ytIntent) }
-            catch (_: Exception) {
+            try {
+                startActivity(ytIntent)
+                SaahinAccessibilityService.instance?.startAutomation("com.google.android.youtube", query, true, skipSearchStep = true)
+            } catch (_: Exception) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")))
+            }
+        }
+
+        @JavascriptInterface
+        fun searchInApp(packageName: String, query: String, shouldPlay: Boolean) {
+            packageManager.getLaunchIntentForPackage(packageName)?.let {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                startActivity(it)
+                SaahinAccessibilityService.instance?.startAutomation(packageName, query, shouldPlay, skipSearchStep = false)
             }
         }
 

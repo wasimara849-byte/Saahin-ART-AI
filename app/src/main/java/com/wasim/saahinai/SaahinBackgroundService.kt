@@ -355,7 +355,8 @@ Rules:
 3. User info: $userInfo
 4. Allowed Apps JSON: $allowedApps
 5. Actions (reply ke bilkul end mein likho):
-   - YouTube par koi video/song chalane ke liye: [ACTION:PLAY_YOUTUBE|search_query]
+   - YouTube par koi video/song search karke play karne ke liye: [ACTION:PLAY_YOUTUBE|search_query]
+   - Kisi bhi allowed app (Instagram, Chrome, Spotify, etc.) ko kholkar usme search ya video play karne ke liye: [ACTION:SEARCH_IN_APP|package_name|search_query|true] (sirf search ke liye false likho)
    - Koi allowed app kholne ke liye: [ACTION:OPEN_APP|package_name]
    - Call karne ke liye: [ACTION:CALL|phone_number]
    - Flashlight ke liye: [ACTION:TORCH|ON] ya [ACTION:TORCH|OFF]"""
@@ -399,17 +400,26 @@ Rules:
         val param = parts[1].trim()
 
         if (cmd == "PLAY_YOUTUBE") {
-            SaahinAccessibilityService.pendingAutoPlayYouTube = true
             val encoded = URLEncoder.encode(param, "UTF-8")
             val ytIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
                 setPackage("com.google.android.youtube")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
-            try { startActivity(ytIntent) }
-            catch (_: Exception) {
+            try {
+                startActivity(ytIntent)
+                SaahinAccessibilityService.instance?.startAutomation("com.google.android.youtube", param, true, skipSearchStep = true)
+            } catch (_: Exception) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 })
+            }
+        } else if (cmd == "SEARCH_IN_APP" && parts.size >= 3) {
+            val query = parts[2].trim()
+            val shouldPlay = parts.getOrNull(3)?.trim()?.equals("true", true) ?: true
+            packageManager.getLaunchIntentForPackage(param)?.let {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                startActivity(it)
+                SaahinAccessibilityService.instance?.startAutomation(param, query, shouldPlay, skipSearchStep = false)
             }
         } else if (cmd == "OPEN_APP") {
             packageManager.getLaunchIntentForPackage(param)?.let {

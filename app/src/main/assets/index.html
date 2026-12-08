@@ -519,7 +519,7 @@ Rules:
 3. Tum Termux, Linux aur coding ke expert ho. User jo bhi code maange, bina mana kiye poora code markdown block mein do.
 4. User ke baare mein jaankari: ${userInfo}
 5. Allowed Apps jinhe tum khol sakte ho: ${allowedList}
-6. Actions: [ACTION:PLAY_YOUTUBE|search_query], [ACTION:OPEN_APP|package_name], [ACTION:CALL|phone_number], [ACTION:CLICK|button_text], [ACTION:TORCH|ON] ya [ACTION:TORCH|OFF]`;
+6. Actions: [ACTION:PLAY_YOUTUBE|search_query], [ACTION:SEARCH_IN_APP|package_name|search_query|true], [ACTION:OPEN_APP|package_name], [ACTION:CALL|phone_number], [ACTION:CLICK|button_text], [ACTION:TORCH|ON] ya [ACTION:TORCH|OFF]`;
 
   const contents = chat.messages.slice(-10).map(m => ({
     role: m.role === 'user' ? 'user' : 'model',
@@ -574,6 +574,7 @@ function handleActionTag(reply) {
   if (!match || !window.AndroidBridge) return;
   const [cmd, param] = match[1].split('|');
   if (cmd === 'PLAY_YOUTUBE') AndroidBridge.playYouTube(param.trim());
+  else if (cmd === 'SEARCH_IN_APP') { const p = match[1].split('|'); AndroidBridge.searchInApp(p[1].trim(), (p[2]||'').trim(), (p[3]||'true').trim()==='true'); }
   else if (cmd === 'OPEN_APP') AndroidBridge.openApp(param.trim());
   else if (cmd === 'CALL') AndroidBridge.makeCall(param.trim());
   else if (cmd === 'CLICK') AndroidBridge.clickOnScreen(param.trim());
