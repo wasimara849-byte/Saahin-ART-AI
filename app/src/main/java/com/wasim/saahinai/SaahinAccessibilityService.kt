@@ -1,6 +1,9 @@
 package com.wasim.saahinai
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -14,7 +17,7 @@ class SaahinAccessibilityService : AccessibilityService() {
         var pendingSearchQuery: String = ""
         var pendingShouldPlay: Boolean = false
         var targetPackage: String = ""
-        private var stage = 0 // 0=idle, 1=find_search_icon, 2=type_query, 3=click_first_result
+        private var stage = 0
         private var attempts = 0
     }
 
@@ -32,17 +35,13 @@ class SaahinAccessibilityService : AccessibilityService() {
         stage = if (skipSearchStep) 3 else 1
         attempts = 0
         handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ runAutomationStep() }, 1200)
+        handler.postDelayed({ runAutomationStep() }, 1600)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (stage > 0 && event?.packageName?.toString() == targetPackage) {
-            // Event triggered while target app is active
-        }
-    }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
     private fun runAutomationStep() {
-        if (stage == 0 || attempts > 14) {
+        if (stage == 0 || attempts > 16) {
             stage = 0
             return
         }
@@ -55,7 +54,6 @@ class SaahinAccessibilityService : AccessibilityService() {
 
         when (stage) {
             1 -> {
-                // Find editable input directly or click Search icon/tab first
                 val editBox = findEditableNode(root)
                 if (editBox != null) {
                     stage = 2
@@ -64,7 +62,7 @@ class SaahinAccessibilityService : AccessibilityService() {
                 }
                 if (clickSearchTrigger(root)) {
                     stage = 2
-                    handler.postDelayed({ runAutomationStep() }, 850)
+                    handler.postDelayed({ runAutomationStep() }, 900)
                     return
                 }
                 handler.postDelayed({ runAutomationStep() }, 600)
@@ -78,21 +76,20 @@ class SaahinAccessibilityService : AccessibilityService() {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pendingSearchQuery)
                     }
                     editBox.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                    // Trigger IME Search / Enter action
                     editBox.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                     stage = if (pendingShouldPlay) 3 else 0
                     attempts = 0
-                    if (stage == 3) handler.postDelayed({ runAutomationStep() }, 1500)
+                    if (stage == 3) handler.postDelayed({ runAutomationStep() }, 1800)
                     return
                 }
                 handler.postDelayed({ runAutomationStep() }, 600)
             }
             3 -> {
-                if (clickFirstPlayableResult(root, pendingSearchQuery)) {
+                if (clickOrTapFirstVideo(root)) {
                     stage = 0
                     return
                 }
-                handler.postDelayed({ runAutomationStep() }, 700)
+                handler.postDelayed({ runAutomationStep() }, 750)
             }
         }
     }
@@ -116,39 +113,62 @@ class SaahinAccessibilityService : AccessibilityService() {
             val desc = (node.contentDescription?.toString() ?: "").lowercase()
             val txt = (node.text?.toString() ?: "").lowercase()
             if ((desc.contains("search") || desc.contains("explore") || txt == "search") && node.isVisibleToUser) {
-                var clickable: AccessibilityNodeInfo? = node
-                while (clickable != null) {
-                    if (clickable.isClickable) return clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    clickable = clickable.parent
-                }
+                if (performSmartTap(node)) return true
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
         }
         return false
     }
 
-    private fun clickFirstPlayableResult(root: AccessibilityNodeInfo, query: String): Boolean {
-        val keywords = query.lowercase().split(" ").filter { it.length > 2 }
+    private fun clickOrTapFirstVideo(root: AccessibilityNodeInfo): Boolean {
+        val screenHeight = resources.displayMetrics.heightPixels
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
-            if (node.isEditable) continue
+            if (node.isEditable || !node.isVisibleToUser) continue
             val desc = (node.contentDescription?.toString() ?: "").lowercase()
             val txt = (node.text?.toString() ?: "").lowercase()
             val combined = "$desc $txt"
 
-            val isVideoCard = desc.contains("minute") || desc.contains("second") || desc.contains("views") || desc.contains("ago") || desc.contains("play") || desc.contains("reel")
-            val matchesQuery = keywords.isNotEmpty() && keywords.any { combined.contains(it) } && combined.length > 15
+            // Ignore top search bar & filter chips (located in top 22% of screen)
+            val rect = Rect()
+            node.getBoundsInScreen(rect)
+            if (rect.top < screenHeight * 0.22 || rect.height() < 120) {
+                for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+                continue
+            }
 
-            if ((isVideoCard || matchesQuery) && node.isVisibleToUser) {
-                var clickable: AccessibilityNodeInfo? = node
-                while (clickable != null) {
-                    if (clickable.isClickable) return clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    clickable = clickable.parent
-                }
+            val isVideoMetadata = combined.contains("views") || combined.contains("ago") ||
+                combined.contains("minute") || combined.contains("second") ||
+                combined.contains("watch") || combined.contains("play") ||
+                combined.contains("subscribers") || combined.contains("reel")
+
+            if (isVideoMetadata && combined.length > 12) {
+                return performSmartTap(node)
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        }
+        return false
+    }
+
+    private fun performSmartTap(node: AccessibilityNodeInfo): Boolean {
+        var clickable: AccessibilityNodeInfo? = node
+        while (clickable != null) {
+            if (clickable.isClickable && clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return true
+            }
+            clickable = clickable.parent
+        }
+        // Fallback: Real finger tap at center of node bounds
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        if (rect.width() > 10 && rect.height() > 10) {
+            val path = Path().apply { moveTo(rect.exactCenterX(), rect.exactCenterY()) }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
+                .build()
+            return dispatchGesture(gesture, null, null)
         }
         return false
     }
@@ -157,11 +177,7 @@ class SaahinAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         val nodes = root.findAccessibilityNodeInfosByText(targetText)
         for (node in nodes) {
-            var current: AccessibilityNodeInfo? = node
-            while (current != null) {
-                if (current.isClickable) return current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                current = current.parent
-            }
+            if (performSmartTap(node)) return true
         }
         return false
     }

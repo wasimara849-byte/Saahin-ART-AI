@@ -99,42 +99,34 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
         tts?.setLanguage(Locale("hi", "IN"))
 
-        val femaleVoices = tts?.voices?.filter { v ->
-            v.locale.language == "hi" && (
-                v.name.contains("female", true) ||
-                v.name.contains("hi-in-x-hia", true) ||
-                v.name.contains("hi-in-x-hic", true) ||
-                v.name.contains("hi-in-x-hie", true) ||
-                v.name.contains("hin-x-end", true)
-            )
-        } ?: emptyList()
+        val hiaVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hia", true) }
+        val hicVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hic", true) }
+        val fallbackFemale = tts?.voices?.firstOrNull { it.locale.language == "hi" && it.name.contains("female", true) }
 
         when (preset) {
             "mehnaz_soft" -> {
-                if (femaleVoices.size > 1) tts?.voice = femaleVoices[1]
-                else if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
-                tts?.setPitch(1.26f)
-                tts?.setSpeechRate(0.96f)
+                (hicVoice ?: hiaVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.30f)
+                tts?.setSpeechRate(0.95f)
             }
             "aria_expressive" -> {
-                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices.last()
-                tts?.setPitch(1.18f)
-                tts?.setSpeechRate(1.05f)
+                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.22f)
+                tts?.setSpeechRate(1.10f)
             }
             "kavya_sweet" -> {
-                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
-                tts?.setPitch(1.36f)
-                tts?.setSpeechRate(1.02f)
+                (hicVoice ?: hiaVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.42f)
+                tts?.setSpeechRate(1.03f)
             }
             "zoya_calm" -> {
-                if (femaleVoices.size > 1) tts?.voice = femaleVoices[1]
-                else if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
-                tts?.setPitch(1.06f)
-                tts?.setSpeechRate(0.92f)
+                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.08f)
+                tts?.setSpeechRate(0.88f)
             }
             else -> {
-                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
-                tts?.setPitch(1.18f)
+                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.20f)
                 tts?.setSpeechRate(1.0f)
             }
         }
@@ -185,7 +177,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                     val body = JSONObject().apply {
                         put("text", clean)
-                        put("model_id", "eleven_turbo_v2_5")
+                        put("model_id", "eleven_multilingual_v2")
                         put("voice_settings", JSONObject().put("stability", 0.45).put("similarity_boost", 0.85))
                     }
                     OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
@@ -204,10 +196,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             } catch (_: Exception) { fallbackSpeak(clean) }
                         }
                     } else {
-                        runOnUiThread { fallbackSpeak(clean) }
+                        val errText = conn.errorStream?.bufferedReader()?.readText() ?: "Key/Quota error"; runOnUiThread { Toast.makeText(this@MainActivity, "ElevenLabs: $errText", Toast.LENGTH_LONG).show(); fallbackSpeak(clean) }
                     }
                 } catch (_: Exception) {
-                    runOnUiThread { fallbackSpeak(clean) }
+                    val errText = conn.errorStream?.bufferedReader()?.readText() ?: "Key/Quota error"; runOnUiThread { Toast.makeText(this@MainActivity, "ElevenLabs: $errText", Toast.LENGTH_LONG).show(); fallbackSpeak(clean) }
                 }
             }
         } else {

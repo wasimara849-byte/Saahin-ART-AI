@@ -96,7 +96,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            applySelectedFemaleVoice()
+            applyVerifiedFemaleVoice()
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     isSpeakingNow = true
@@ -117,47 +117,40 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun applySelectedFemaleVoice() {
+    private fun applyVerifiedFemaleVoice() {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
         val preset = prefs.getString("voice_preset", "saahin_natural") ?: "saahin_natural"
         tts?.setLanguage(Locale("hi", "IN"))
 
-        val femaleVoices = tts?.voices?.filter { v ->
-            v.locale.language == "hi" && (
-                v.name.contains("female", true) ||
-                v.name.contains("hi-in-x-hia", true) ||
-                v.name.contains("hi-in-x-hic", true) ||
-                v.name.contains("hi-in-x-hie", true) ||
-                v.name.contains("hin-x-end", true)
-            )
-        } ?: emptyList()
+        // Strictly pick Google Hindi Female voices (hia / hic), never male (hid / hie)
+        val hiaVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hia", true) }
+        val hicVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hic", true) }
+        val fallbackFemale = tts?.voices?.firstOrNull { it.locale.language == "hi" && it.name.contains("female", true) }
 
         when (preset) {
             "mehnaz_soft" -> {
-                if (femaleVoices.size > 1) tts?.voice = femaleVoices[1]
-                else if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
-                tts?.setPitch(1.26f)
-                tts?.setSpeechRate(0.96f)
+                (hicVoice ?: hiaVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.30f)
+                tts?.setSpeechRate(0.95f)
             }
             "aria_expressive" -> {
-                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices.last()
-                tts?.setPitch(1.18f)
-                tts?.setSpeechRate(1.05f)
+                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.22f)
+                tts?.setSpeechRate(1.10f)
             }
             "kavya_sweet" -> {
-                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
-                tts?.setPitch(1.36f)
-                tts?.setSpeechRate(1.02f)
+                (hicVoice ?: hiaVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.42f)
+                tts?.setSpeechRate(1.03f)
             }
             "zoya_calm" -> {
-                if (femaleVoices.size > 1) tts?.voice = femaleVoices[1]
-                else if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
-                tts?.setPitch(1.06f)
-                tts?.setSpeechRate(0.92f)
+                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.08f)
+                tts?.setSpeechRate(0.88f)
             }
             else -> {
-                if (femaleVoices.isNotEmpty()) tts?.voice = femaleVoices[0]
-                tts?.setPitch(1.18f)
+                (hiaVoice ?: hicVoice ?: fallbackFemale)?.let { tts?.voice = it }
+                tts?.setPitch(1.20f)
                 tts?.setSpeechRate(1.0f)
             }
         }
@@ -335,6 +328,28 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         askGeminiInBackground(cleaned)
     }
 
+    private fun callGeminiEndpoint(apiKey: String, sysPrompt: String, prompt: String, useSearch: Boolean): JSONObject {
+        val payload = JSONObject().apply {
+            put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
+            put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            if (useSearch) {
+                put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+            }
+        }
+        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            setRequestProperty("Content-Type", "application/json")
+            connectTimeout = 15000
+            readTimeout = 20000
+            doOutput = true
+        }
+        OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
+        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+        val responseStr = stream?.bufferedReader()?.readText() ?: "{}"
+        return JSONObject(responseStr)
+    }
+
     private fun askGeminiInBackground(prompt: String) {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
         val apiKey = prefs.getString("api_key", "")?.trim() ?: ""
@@ -356,38 +371,38 @@ Rules:
 4. Allowed Apps JSON: $allowedApps
 5. Actions (reply ke bilkul end mein likho):
    - YouTube par koi video/song search karke play karne ke liye: [ACTION:PLAY_YOUTUBE|search_query]
-   - Kisi bhi allowed app (Instagram, Chrome, Spotify, etc.) ko kholkar usme search ya video play karne ke liye: [ACTION:SEARCH_IN_APP|package_name|search_query|true] (sirf search ke liye false likho)
+   - Kisi bhi allowed app ko kholkar usme search ya video play karne ke liye: [ACTION:SEARCH_IN_APP|package_name|search_query|true]
    - Koi allowed app kholne ke liye: [ACTION:OPEN_APP|package_name]
    - Call karne ke liye: [ACTION:CALL|phone_number]
    - Flashlight ke liye: [ACTION:TORCH|ON] ya [ACTION:TORCH|OFF]"""
 
-                val payload = JSONObject().apply {
-                    put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
-                    put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                    put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+                var json = callGeminiEndpoint(apiKey, sysPrompt, prompt, useSearch = true)
+                if (json.has("error")) {
+                    // Retry without search tool if grounding fails
+                    json = callGeminiEndpoint(apiKey, sysPrompt, prompt, useSearch = false)
                 }
 
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    setRequestProperty("Content-Type", "application/json")
-                    doOutput = true
+                if (json.has("error")) {
+                    val errMsg = json.optJSONObject("error")?.optString("message") ?: "API key check karein"
+                    speak("API error: $errMsg")
+                    return@thread
                 }
-                OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
 
-                val responseStr = (if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream).bufferedReader().readText()
-                val json = JSONObject(responseStr)
-                val reply = json.optJSONArray("candidates")
-                    ?.optJSONObject(0)
+                val candidates = json.optJSONArray("candidates")
+                val reply = candidates?.optJSONObject(0)
                     ?.optJSONObject("content")
                     ?.optJSONArray("parts")
                     ?.optJSONObject(0)
-                    ?.optString("text") ?: "Maaf kijiye, abhi jawab nahi mil paya."
+                    ?.optString("text")
 
-                handleAction(reply)
-                speak(reply)
+                if (!reply.isNullOrBlank()) {
+                    handleAction(reply)
+                    speak(reply)
+                } else {
+                    speak("Jawab khali aaya hai, ek baar phir se bolein.")
+                }
             } catch (e: Exception) {
-                speak("Internet connection check karein.")
+                speak("Network problem hai: ${e.localizedMessage ?: "Internet check karein"}")
             }
         }
     }
@@ -423,7 +438,7 @@ Rules:
             }
         } else if (cmd == "OPEN_APP") {
             packageManager.getLaunchIntentForPackage(param)?.let {
-                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 startActivity(it)
             }
         } else if (cmd == "CALL") {
@@ -463,7 +478,7 @@ Rules:
                     }
                     val body = JSONObject().apply {
                         put("text", clean)
-                        put("model_id", "eleven_turbo_v2_5")
+                        put("model_id", "eleven_multilingual_v2")
                         put("voice_settings", JSONObject().put("stability", 0.45).put("similarity_boost", 0.85))
                     }
                     OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
@@ -497,7 +512,7 @@ Rules:
     }
 
     private fun fallbackTts(clean: String) {
-        applySelectedFemaleVoice()
+        applyVerifiedFemaleVoice()
         val params = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "saahin_bg") }
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, params, "saahin_bg")
     }
