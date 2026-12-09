@@ -223,21 +223,21 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
         }
     }
 
-    private fun getActiveElevenVoiceId(): String {
+    private fun getNeuralVoiceConfig(): Triple<String, String, String> {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "el_aria") ?: "el_aria"
+        val preset = prefs.getString("voice_preset", "nv_swara") ?: "nv_swara"
         return when (preset) {
-            "el_aria" -> "9BWtsMINqrJLrRacOk9x"       // Aria (Expressive)
-            "el_rachel" -> "21m00Tcm4TlvDq8ikWAM"     // Rachel (Warm Emotional)
-            "el_bella" -> "hpp4J3VqNfWAUOO0d1Us"      // Bella / Noor (Soft Emotional)
-            "el_charlotte" -> "XB0fDUnXU5powFXDhCwa"  // Charlotte (Velvet Expressive)
-            "el_sarah" -> "EXAVITQu4vr4xnSDxMaL"      // Sarah (Clear Natural)
-            "el_alice" -> "Xb7hH8MSUJpSbSDYk0k2"      // Alice (Sweet Melodic)
-            "el_jessica" -> "cgSgspJ2msm6clMCkdW9"    // Jessica (Playful Expressive)
-            "el_lily" -> "pFZP5JQG7iQjIQuC4Bku"       // Lily (Storyteller Warm)
-            "el_matilda" -> "XrExE9yKIg1WjnnlVkGX"    // Matilda (Energetic Friendly)
-            "el_serena" -> "pMsXgVXv3BLzUgSXRplE"     // Serena (Calm Soothing)
-            else -> "9BWtsMINqrJLrRacOk9x"
+            "nv_swara" -> Triple("hi-IN-SwaraNeural", "+2Hz", "+2%")
+            "nv_neerja" -> Triple("en-IN-NeerjaNeural", "+3Hz", "+0%")
+            "nv_ava" -> Triple("en-US-AvaNeural", "+0Hz", "-2%")
+            "nv_aria" -> Triple("en-US-AriaNeural", "+2Hz", "+3%")
+            "nv_jenny" -> Triple("en-US-JennyNeural", "+4Hz", "+0%")
+            "nv_sonia" -> Triple("en-GB-SoniaNeural", "-2Hz", "-3%")
+            "nv_uzma" -> Triple("ur-PK-UzmaNeural", "+2Hz", "-2%")
+            "nv_pallavi" -> Triple("ta-IN-PallaviNeural", "+3Hz", "+0%")
+            "nv_emma" -> Triple("en-US-EmmaNeural", "+5Hz", "+5%")
+            "nv_maya" -> Triple("hi-IN-SwaraNeural", "-4Hz", "-8%")
+            else -> Triple("hi-IN-SwaraNeural", "+2Hz", "+2%")
         }
     }
 
@@ -726,36 +726,24 @@ ALL 20 PRO CAPABILITIES:
             .replace("*", "")
             .trim()
 
-        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
-        val voiceId = getActiveElevenVoiceId()
-
-        if (elKey.isNotEmpty()) {
-            thread {
-                try {
-                    val url = URL("https://api.elevenlabs.io/v1/text-to-speech/$voiceId")
-                    val conn = (url.openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        setRequestProperty("xi-api-key", elKey)
-                        setRequestProperty("Content-Type", "application/json")
-                        setRequestProperty("Accept", "audio/mpeg")
-                        doOutput = true
-                    }
-                    val body = JSONObject().apply {
-                        put("text", clean)
-                        put("model_id", "eleven_multilingual_v2")
-                        put("voice_settings", JSONObject()
-                            .put("stability", 0.35)
-                            .put("similarity_boost", 0.85)
-                            .put("style", 0.65)
-                            .put("use_speaker_boost", true)
-                        )
-                    }
-                    OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
-
-                    if (conn.responseCode in 200..299) {
-                        val tempMp3 = File(cacheDir, "saahin_clone_bg.mp3")
-                        FileOutputStream(tempMp3).use { out -> conn.inputStream.copyTo(out) }
+        val (voiceName, pitch, rate) = getNeuralVoiceConfig()
+        thread {
+            try {
+                val encodedText = URLEncoder.encode(clean, "UTF-8")
+                val encodedVoice = URLEncoder.encode(voiceName, "UTF-8")
+                val encodedPitch = URLEncoder.encode(pitch, "UTF-8")
+                val encodedRate = URLEncoder.encode(rate, "UTF-8")
+                val url = URL("https://tts.travisvn.com/api/tts?t=$encodedText&v=$encodedVoice&p=$encodedPitch&r=$encodedRate")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "Mozilla/5.0")
+                    connectTimeout = 8000
+                    readTimeout = 12000
+                }
+                if (conn.responseCode in 200..299) {
+                    val tempMp3 = File(cacheDir, "saahin_neural_bg.mp3")
+                    FileOutputStream(tempMp3).use { out -> conn.inputStream.copyTo(out) }
+                    if (tempMp3.length() > 500) {
                         handler.post {
                             try {
                                 mediaPlayer?.release()
@@ -773,11 +761,11 @@ ALL 20 PRO CAPABILITIES:
                                 }
                             } catch (_: Exception) { fallbackTts(clean) }
                         }
-                    } else { fallbackTts(clean) }
-                } catch (_: Exception) { fallbackTts(clean) }
-            }
-        } else {
-            fallbackTts(clean)
+                        return@thread
+                    }
+                }
+                fallbackTts(clean)
+            } catch (_: Exception) { fallbackTts(clean) }
         }
     }
 

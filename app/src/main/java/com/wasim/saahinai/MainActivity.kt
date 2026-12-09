@@ -166,7 +166,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun applySelectedFemaleVoice() {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "el_aria") ?: "el_aria"
+        val preset = prefs.getString("voice_preset", "nv_swara") ?: "nv_swara"
         val loc = getSelectedLocale()
         tts?.setLanguage(loc)
 
@@ -175,35 +175,36 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val langFemale = tts?.voices?.firstOrNull { it.locale.language == loc.language && it.name.contains("female", true) }
 
         when (preset) {
-            "el_aria" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.18f); tts?.setSpeechRate(1.02f) }
-            "el_rachel" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.25f); tts?.setSpeechRate(0.96f) }
-            "el_bella" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.36f); tts?.setSpeechRate(0.94f) }
-            "el_charlotte" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.06f); tts?.setSpeechRate(0.92f) }
-            "el_sarah" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.22f); tts?.setSpeechRate(1.06f) }
-            "el_alice" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.32f); tts?.setSpeechRate(1.00f) }
-            "el_jessica" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.42f); tts?.setSpeechRate(1.10f) }
-            "el_lily" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.28f); tts?.setSpeechRate(0.90f) }
-            "el_matilda" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.34f); tts?.setSpeechRate(1.12f) }
-            "el_serena" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.04f); tts?.setSpeechRate(0.86f) }
-            else -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.22f); tts?.setSpeechRate(1.04f) }
+            "nv_swara" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.20f); tts?.setSpeechRate(1.02f) }
+            "nv_neerja" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.26f); tts?.setSpeechRate(0.98f) }
+            "nv_ava" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.12f); tts?.setSpeechRate(0.95f) }
+            "nv_aria" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.22f); tts?.setSpeechRate(1.05f) }
+            "nv_jenny" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.34f); tts?.setSpeechRate(1.00f) }
+            "nv_sonia" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.08f); tts?.setSpeechRate(0.92f) }
+            "nv_uzma" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.28f); tts?.setSpeechRate(0.94f) }
+            "nv_pallavi" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.30f); tts?.setSpeechRate(1.00f) }
+            "nv_emma" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.38f); tts?.setSpeechRate(1.08f) }
+            "nv_maya" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.04f); tts?.setSpeechRate(0.88f) }
+            else -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.20f); tts?.setSpeechRate(1.02f) }
         }
     }
 
-    private fun getActiveElevenVoiceId(): String {
+    private fun getNeuralVoiceConfig(): Triple<String, String, String> {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "el_aria") ?: "el_aria"
+        val preset = prefs.getString("voice_preset", "nv_swara") ?: "nv_swara"
+        // Returns Triple(NeuralShortName, Pitch, Rate)
         return when (preset) {
-            "el_aria" -> "9BWtsMINqrJLrRacOk9x"
-            "el_rachel" -> "21m00Tcm4TlvDq8ikWAM"
-            "el_bella" -> "hpp4J3VqNfWAUOO0d1Us"
-            "el_charlotte" -> "XB0fDUnXU5powFXDhCwa"
-            "el_sarah" -> "EXAVITQu4vr4xnSDxMaL"
-            "el_alice" -> "Xb7hH8MSUJpSbSDYk0k2"
-            "el_jessica" -> "cgSgspJ2msm6clMCkdW9"
-            "el_lily" -> "pFZP5JQG7iQjIQuC4Bku"
-            "el_matilda" -> "XrExE9yKIg1WjnnlVkGX"
-            "el_serena" -> "pMsXgVXv3BLzUgSXRplE"
-            else -> "9BWtsMINqrJLrRacOk9x"
+            "nv_swara" -> Triple("hi-IN-SwaraNeural", "+2Hz", "+2%")
+            "nv_neerja" -> Triple("en-IN-NeerjaNeural", "+3Hz", "+0%")
+            "nv_ava" -> Triple("en-US-AvaNeural", "+0Hz", "-2%")
+            "nv_aria" -> Triple("en-US-AriaNeural", "+2Hz", "+3%")
+            "nv_jenny" -> Triple("en-US-JennyNeural", "+4Hz", "+0%")
+            "nv_sonia" -> Triple("en-GB-SoniaNeural", "-2Hz", "-3%")
+            "nv_uzma" -> Triple("ur-PK-UzmaNeural", "+2Hz", "-2%")
+            "nv_pallavi" -> Triple("ta-IN-PallaviNeural", "+3Hz", "+0%")
+            "nv_emma" -> Triple("en-US-EmmaNeural", "+5Hz", "+5%")
+            "nv_maya" -> Triple("hi-IN-SwaraNeural", "-4Hz", "-8%")
+            else -> Triple("hi-IN-SwaraNeural", "+2Hz", "+2%")
         }
     }
 
@@ -221,31 +222,24 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .replace("*", "")
             .trim()
 
-        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
-        val voiceId = getActiveElevenVoiceId()
-
-        if (elKey.isNotEmpty()) {
-            thread {
-                try {
-                    val url = URL("https://api.elevenlabs.io/v1/text-to-speech/$voiceId")
-                    val conn = (url.openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        setRequestProperty("xi-api-key", elKey)
-                        setRequestProperty("Content-Type", "application/json")
-                        setRequestProperty("Accept", "audio/mpeg")
-                        doOutput = true
-                    }
-                    val body = JSONObject().apply {
-                        put("text", clean)
-                        put("model_id", "eleven_multilingual_v2")
-                        put("voice_settings", JSONObject().put("stability", 0.35).put("similarity_boost", 0.85).put("style", 0.65).put("use_speaker_boost", true))
-                    }
-                    OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
-
-                    if (conn.responseCode in 200..299) {
-                        val tempMp3 = File(cacheDir, "saahin_clone_fg.mp3")
-                        FileOutputStream(tempMp3).use { out -> conn.inputStream.copyTo(out) }
+        val (voiceName, pitch, rate) = getNeuralVoiceConfig()
+        thread {
+            try {
+                val encodedText = URLEncoder.encode(clean, "UTF-8")
+                val encodedVoice = URLEncoder.encode(voiceName, "UTF-8")
+                val encodedPitch = URLEncoder.encode(pitch, "UTF-8")
+                val encodedRate = URLEncoder.encode(rate, "UTF-8")
+                val url = URL("https://tts.travisvn.com/api/tts?t=$encodedText&v=$encodedVoice&p=$encodedPitch&r=$encodedRate")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "Mozilla/5.0")
+                    connectTimeout = 8000
+                    readTimeout = 12000
+                }
+                if (conn.responseCode in 200..299) {
+                    val tempMp3 = File(cacheDir, "saahin_neural_fg.mp3")
+                    FileOutputStream(tempMp3).use { out -> conn.inputStream.copyTo(out) }
+                    if (tempMp3.length() > 500) {
                         runOnUiThread {
                             try {
                                 mediaPlayer?.release()
@@ -256,19 +250,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 }
                             } catch (_: Exception) { fallbackSpeak(clean) }
                         }
-                    } else {
-                        val errText = conn.errorStream?.bufferedReader()?.readText() ?: "Key/Quota error"
-                        runOnUiThread {
-                            Toast.makeText(this@MainActivity, "ElevenLabs: $errText", Toast.LENGTH_LONG).show()
-                            fallbackSpeak(clean)
-                        }
+                        return@thread
                     }
-                } catch (_: Exception) {
-                    runOnUiThread { fallbackSpeak(clean) }
                 }
+                runOnUiThread { fallbackSpeak(clean) }
+            } catch (_: Exception) {
+                runOnUiThread { fallbackSpeak(clean) }
             }
-        } else {
-            fallbackSpeak(clean)
         }
     }
 

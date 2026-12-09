@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v1.3.0</title>
+<title>Saahin AI v1.3.1</title>
 <style>
   :root {
     --bg-main: #070b14;
@@ -128,7 +128,7 @@
       </svg>
     </div>
     <div class="title-wrap">
-      <h1>Saahin AI <span class="ver-tag">v1.3.0</span></h1>
+      <h1>Saahin AI <span class="ver-tag">v1.3.1</span></h1>
       <div class="status-badge"><span class="status-dot"></span><span id="statusText">Online • Image Studio, Voice &amp; Screen AI</span></div>
     </div>
   </div>
@@ -253,23 +253,23 @@
     <label>4. Select AI Female Voice (Aria Expressive Default)</label>
     <div class="voice-row">
       <select id="voicePresetSelect" onchange="onVoicePresetChange(this.value)">
-        <option value="el_aria">1. Aria Expressive (Deep Emotional Female)</option>
-        <option value="el_rachel">2. Rachel Warm (Caring &amp; Natural Female)</option>
-        <option value="el_bella">3. Bella Soft (Sweet Emotional Female)</option>
-        <option value="el_charlotte">4. Charlotte Velvet (Rich Expressive Female)</option>
-        <option value="el_sarah">5. Sarah Clear (Confident &amp; Warm Female)</option>
-        <option value="el_alice">6. Alice Melodic (Gentle Emotional Female)</option>
-        <option value="el_jessica">7. Jessica Playful (Lively &amp; Expressive Female)</option>
-        <option value="el_lily">8. Lily Storyteller (Soft Dramatic Female)</option>
-        <option value="el_matilda">9. Matilda Energetic (Cheerful Friendly Female)</option>
-        <option value="el_serena">10. Serena Calm (Peaceful Soothing Female)</option>
+        <option value="nv_swara">1. Swara Neural (Warm Expressive Hindi Female - Free)</option>
+        <option value="nv_neerja">2. Neerja Neural (Soft Natural Indian Female - Free)</option>
+        <option value="nv_ava">3. Ava Neural (Deep Emotional Female - Free)</option>
+        <option value="nv_aria">4. Aria Neural (Clear Expressive Female - Free)</option>
+        <option value="nv_jenny">5. Jenny Neural (Sweet Caring Female - Free)</option>
+        <option value="nv_sonia">6. Sonia Neural (Velvet Smooth Female - Free)</option>
+        <option value="nv_uzma">7. Uzma Neural (Melodic Urdu/Hindi Female - Free)</option>
+        <option value="nv_pallavi">8. Pallavi Neural (Gentle Melodic Female - Free)</option>
+        <option value="nv_emma">9. Emma Neural (Lively Cheerful Female - Free)</option>
+        <option value="nv_maya">10. Maya Neural (Calm Soothing Female - Free)</option>
       </select>
       <button type="button" class="test-voice-btn" onclick="testSelectedVoice()">
         <svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Test
       </button>
     </div>
     <div class="pass-wrap">
-      <input type="password" id="elevenKeyInput" placeholder="ElevenLabs API Key (Optional - sk_...)">
+      <input type="password" id="elevenKeyInput" placeholder="Not needed - Free Unlimited Neural Voice Active" disabled>
       <button type="button" class="eye-btn" onclick="togglePassVisibility('elevenKeyInput', this)" title="Show/Hide Key">
         <svg class="ico" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
@@ -397,7 +397,7 @@ function syncAllToAndroid() {
       localStorage.getItem('saahin_allowed_apps') || '{}',
       (localStorage.getItem('saahin_eleven_key') || '').trim(),
       (localStorage.getItem('saahin_eleven_voice_id') || 'PStJ2DzQnh8zxG5PDf1s').trim(),
-      localStorage.getItem('saahin_voice_preset') || 'el_aria',
+      localStorage.getItem('saahin_voice_preset') || 'nv_swara',
       localStorage.getItem('saahin_app_lang') || 'hi-IN'
     );
   }
@@ -454,7 +454,7 @@ function openSettingsModal() {
   document.getElementById('userInfoInput').value = localStorage.getItem('saahin_user_info') || '';
   document.getElementById('elevenKeyInput').value = localStorage.getItem('saahin_eleven_key') || '';
   document.getElementById('elevenVoiceIdInput').value = localStorage.getItem('saahin_eleven_voice_id') || 'PStJ2DzQnh8zxG5PDf1s';
-  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'el_aria';
+  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'nv_swara';
   document.getElementById('appLangSelect').value = localStorage.getItem('saahin_app_lang') || 'hi-IN';
   document.getElementById('settingsModal').classList.add('open');
 }
