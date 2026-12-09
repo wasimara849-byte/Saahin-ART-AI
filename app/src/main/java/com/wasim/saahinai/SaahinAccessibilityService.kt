@@ -2,6 +2,9 @@ package com.wasim.saahinai
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Bundle
@@ -64,6 +67,21 @@ class SaahinAccessibilityService : AccessibilityService() {
         return sb.toString().take(2000)
     }
 
+    private fun pasteTextIntoNode(node: AccessibilityNodeInfo, text: String): Boolean {
+        val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cb.setPrimaryClip(ClipData.newPlainText("SaahinInput", text))
+        node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        val setOk = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (!setOk) {
+            return node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        }
+        return true
+    }
+
     fun startAutomation(
         pkg: String,
         query: String,
@@ -113,12 +131,7 @@ class SaahinAccessibilityService : AccessibilityService() {
             2 -> {
                 val editBox = findEditableNode(root)
                 if (editBox != null) {
-                    editBox.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-                    editBox.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    val args = Bundle().apply {
-                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pendingSearchQuery)
-                    }
-                    editBox.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                    pasteTextIntoNode(editBox, pendingSearchQuery)
                     editBox.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                     stage = if (pendingShouldPlay) 3 else 0
                     attempts = 0
@@ -150,7 +163,7 @@ class SaahinAccessibilityService : AccessibilityService() {
             var delay = 3600L
             for (act in pendingPostActions) {
                 handler.postDelayed({ performScreenCommand(act, "") }, delay)
-                delay += 1500L
+                delay += 1600L
             }
         }
     }
@@ -191,50 +204,34 @@ class SaahinAccessibilityService : AccessibilityService() {
             }
             "TYPE_TEXT" -> {
                 val edit = findEditableNode(root)
-                if (edit != null && param.isNotEmpty()) {
-                    edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-                    val args = Bundle().apply {
-                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, param)
-                    }
-                    edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                    true
-                } else false
+                if (edit != null && param.isNotEmpty()) pasteTextIntoNode(edit, param) else false
             }
             "COMMENT" -> {
-                // Step 1: Open comment panel / section
                 val opened = clickSocialNode(root, listOf("comment", "comments", "add a comment"), listOf("comment_button", "row_feed_button_comment", "comment"))
                 if (param.isNotEmpty()) {
-                    // Step 2: Tap "Add a comment..." placeholder inside YouTube/Instagram comment sheet
                     handler.postDelayed({
                         val r2 = getActiveAppRoot() ?: return@postDelayed
                         var edit = findEditableNode(r2)
                         if (edit == null) {
                             clickSocialNode(r2, listOf("add a comment", "add a public comment", "write a comment"), emptyList())
                         }
-                        // Step 3: Set text into active EditText & click Send button
                         handler.postDelayed({
                             val r3 = getActiveAppRoot() ?: return@postDelayed
                             edit = findEditableNode(r3)
                             if (edit != null) {
-                                edit!!.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-                                edit!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                                val args = Bundle().apply {
-                                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, param)
-                                }
-                                edit!!.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                                pasteTextIntoNode(edit!!, param)
                                 handler.postDelayed({
                                     val r4 = getActiveAppRoot() ?: return@postDelayed
                                     val sent = clickSocialNode(r4, listOf("send", "post", "comment"), listOf("send_button", "post_button", "send"))
                                     if (!sent) {
-                                        // Tap right side of input box where YouTube/IG send arrow sits
                                         val rect = Rect()
                                         edit!!.getBoundsInScreen(rect)
-                                        tapAtCoordinates(dm.widthPixels - 65f, rect.exactCenterY())
+                                        tapAtCoordinates(dm.widthPixels - 60f, rect.exactCenterY())
                                     }
-                                }, 850)
+                                }, 900)
                             }
-                        }, 900)
-                    }, 1200)
+                        }, 1000)
+                    }, 1300)
                 }
                 opened
             }

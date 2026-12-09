@@ -4,21 +4,29 @@ import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.os.Build
 import android.os.UserHandle
+import android.speech.tts.TextToSpeech
 import android.widget.Toast
+import java.util.Locale
 
 class SaahinDeviceAdminReceiver : DeviceAdminReceiver() {
 
     companion object {
         var activeRingtone: Ringtone? = null
+        var alertTts: TextToSpeech? = null
 
         fun stopAlarm() {
             try {
                 activeRingtone?.stop()
                 activeRingtone = null
+                alertTts?.stop()
+                alertTts?.shutdown()
+                alertTts = null
             } catch (_: Exception) {}
         }
     }
@@ -31,21 +39,44 @@ class SaahinDeviceAdminReceiver : DeviceAdminReceiver() {
         if (failedCount >= 3) {
             try {
                 val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-                am.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, 0)
+                val maxAlarm = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                val maxMusic = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                am.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarm, 0)
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, maxMusic, 0)
+
                 if (activeRingtone?.isPlaying != true) {
                     val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                    activeRingtone = RingtoneManager.getRingtone(context, alarmUri)
+                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                    activeRingtone = RingtoneManager.getRingtone(context.applicationContext, alarmUri)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        activeRingtone?.isLooping = true
+                    }
+                    activeRingtone?.audioAttributes = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
                     activeRingtone?.play()
                 }
+
+                alertTts = TextToSpeech(context.applicationContext) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        alertTts?.setLanguage(Locale("hi", "IN"))
+                        alertTts?.setPitch(1.2f)
+                        alertTts?.speak(
+                            "Savdhaan! Teen baar galat password dala gaya hai. Phone unlock karke alarm band karein.",
+                            TextToSpeech.QUEUE_FLUSH,
+                            null,
+                            "theft_alert"
+                        )
+                    }
+                }
             } catch (_: Exception) {}
-            Toast.makeText(context, "ALERT: 3 Galat Password! Unlock karke alarm band karein.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "ANTI-THEFT ALERT: 3 Wrong Password Attempts!", Toast.LENGTH_LONG).show()
         }
     }
 
     override fun onPasswordSucceeded(context: Context, intent: Intent, user: UserHandle) {
         super.onPasswordSucceeded(context, intent, user)
-        // Sahi password/PIN dalte hi alarm turant off ho jayega
         stopAlarm()
     }
 }

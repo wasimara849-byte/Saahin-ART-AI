@@ -120,7 +120,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
     private fun startSafetyRecording() {
         if (isSafetyRecording) return
         try {
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Saahin_Safety_Recordings")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Saahin_Safety_Recordings")
             if (!dir.exists()) dir.mkdirs()
             val outFile = File(dir, "Safety_${System.currentTimeMillis()}.m4a")
             safetyRecorder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()).apply {
@@ -500,7 +500,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         }
         if (c.contains("safety recording on") || c.contains("self defence recording") || c.contains("start safety recording") || c.contains("recording shuru")) {
             startSafetyRecording()
-            speak("Self defence audio recording shuru ho gayi hai aur Downloads folder mein save hogi.")
+            speak("Self defence audio recording shuru ho gayi hai aur Music/Saahin_Safety_Recordings folder mein save hogi.")
             return true
         }
         if (c.contains("safety recording off") || c.contains("stop safety recording") || c.contains("recording band")) {

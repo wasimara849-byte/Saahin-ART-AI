@@ -1,13 +1,13 @@
 package com.wasim.saahinai
 
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -18,7 +18,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Parcelable
 import android.provider.AlarmClock
+import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -43,6 +45,8 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -56,16 +60,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var isRecordingSample = false
     private var safetyRecorderFg: MediaRecorder? = null
     private var isSafetyRecordingFg = false
+    private var currentSafetyPath = ""
     private var isMicBusy = false
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCameraUri: Uri? = null
 
-    private val imagePickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val data = result.data
-        val uris = if (result.resultCode == Activity.RESULT_OK && data?.data != null) {
-            arrayOf(data.data!!)
+    private val mediaPickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uris = if (result.resultCode == Activity.RESULT_OK) {
+            when {
+                result.data?.data != null -> arrayOf(result.data!!.data!!)
+                pendingCameraUri != null -> arrayOf(pendingCameraUri!!)
+                else -> null
+            }
         } else null
         fileUploadCallback?.onReceiveValue(uris)
         fileUploadCallback = null
+        pendingCameraUri = null
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -92,11 +102,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             ): Boolean {
                 fileUploadCallback?.onReceiveValue(null)
                 fileUploadCallback = filePathCallback
-                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "image/*"
+                pendingCameraUri = null
+
+                if (fileChooserParams?.isCaptureEnabled == true) {
+                    // Open real phone Camera directly
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, "Saahin_Cam_${System.currentTimeMillis()}.jpg")
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    }
+                    val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    pendingCameraUri = uri
+                    val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                        putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                    }
+                    mediaPickerLauncher.launch(camIntent)
+                } else {
+                    // Open Gallery directly
+                    val galIntent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI).apply {
+                        type = "image/*"
+                    }
+                    mediaPickerLauncher.launch(galIntent)
                 }
-                imagePickerLauncher.launch(Intent.createChooser(intent, "Select Photo"))
                 return true
             }
         }
@@ -281,7 +307,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun testCurrentVoice() {
             runOnUiThread {
-                speakText("Namaste! Main Aria Expressive voice mein bol rahi hoon. Bataiye main aapki kya madad karun?")
+                speakText("Namaste! Meri aawaz ab set ho gayi hai. Bataiye main aapki kya madad karun?")
             }
         }
 
@@ -303,10 +329,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             try {
                 val cleanB64 = base64Data.substringAfter(",")
                 val bytes = Base64.decode(cleanB64, Base64.DEFAULT)
-                val outFile = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Saahin_AI_${System.currentTimeMillis()}.png")
-                FileOutputStream(outFile).use { it.write(bytes) }
-                runOnUiThread {
-                    Toast.makeText(this@MainActivity, "Saved: Downloads/${outFile.name}", Toast.LENGTH_LONG).show()
+                val name = "Saahin_AI_${System.currentTimeMillis()}.png"
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Saahin_AI")
+                    }
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Saved in Gallery: Pictures/Saahin_AI/$name", Toast.LENGTH_LONG).show()
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -316,10 +352,48 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
+        fun toggleSafetyRecorder(): String {
+            return try {
+                if (!isSafetyRecordingFg) {
+                    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+                    val fileName = "Safety_$stamp.m4a"
+                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Saahin_Safety_Recordings")
+                    if (!dir.exists()) dir.mkdirs()
+                    val outFile = File(dir, fileName)
+                    currentSafetyPath = "Music/Saahin_Safety_Recordings/$fileName"
+
+                    safetyRecorderFg = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this@MainActivity) else @Suppress("DEPRECATION") MediaRecorder()).apply {
+                        setAudioSource(MediaRecorder.AudioSource.MIC)
+                        setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                        setAudioSamplingRate(44100)
+                        setAudioEncodingBitRate(128000)
+                        setOutputFile(outFile.absolutePath)
+                        prepare()
+                        start()
+                    }
+                    isSafetyRecordingFg = true
+                    "STARTED"
+                } else {
+                    safetyRecorderFg?.stop()
+                    safetyRecorderFg?.release()
+                    safetyRecorderFg = null
+                    isSafetyRecordingFg = false
+                    "SAVED: $currentSafetyPath"
+                }
+            } catch (e: Exception) {
+                isSafetyRecordingFg = false
+                "ERROR: ${e.message}"
+            }
+        }
+
+        @JavascriptInterface
         fun toggleSampleRecording(): String {
             return try {
                 if (!isRecordingSample) {
-                    val outFile = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "My_Voice_Clone_Sample.m4a")
+                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Saahin_Safety_Recordings")
+                    if (!dir.exists()) dir.mkdirs()
+                    val outFile = File(dir, "Voice_Clone_Sample.m4a")
                     mediaRecorder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this@MainActivity) else @Suppress("DEPRECATION") MediaRecorder()).apply {
                         setAudioSource(MediaRecorder.AudioSource.MIC)
                         setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -527,43 +601,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
-        fun toggleSafetyRecorder(): String {
-            return try {
-                if (!isSafetyRecordingFg) {
-                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Saahin_Safety_Recordings")
-                    if (!dir.exists()) dir.mkdirs()
-                    val outFile = File(dir, "Safety_${System.currentTimeMillis()}.m4a")
-                    safetyRecorderFg = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this@MainActivity) else @Suppress("DEPRECATION") MediaRecorder()).apply {
-                        setAudioSource(MediaRecorder.AudioSource.MIC)
-                        setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                        setAudioSamplingRate(44100)
-                        setAudioEncodingBitRate(128000)
-                        setOutputFile(outFile.absolutePath)
-                        prepare()
-                        start()
-                    }
-                    isSafetyRecordingFg = true
-                    "STARTED"
-                } else {
-                    safetyRecorderFg?.stop()
-                    safetyRecorderFg?.release()
-                    safetyRecorderFg = null
-                    isSafetyRecordingFg = false
-                    "STOPPED"
-                }
-            } catch (e: Exception) {
-                isSafetyRecordingFg = false
-                "ERROR: ${e.message}"
-            }
-        }
-
-        @JavascriptInterface
         fun openAntiTheftAdmin() {
             val comp = ComponentName(this@MainActivity, SaahinDeviceAdminReceiver::class.java)
             val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-                putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, comp as android.os.Parcelable)
-                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "3 galat password attempts par Anti-Theft Siren bajane ke liye isse Activate karein.")
+                putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, comp as Parcelable)
+                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "3 galat password par Saahin Anti-Theft Siren bajane ke liye Activate karein.")
             }
             startActivity(intent)
         }
@@ -595,6 +637,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tts?.shutdown()
         mediaPlayer?.release()
         mediaRecorder?.release()
+        safetyRecorderFg?.release()
         speechRecognizer?.destroy()
         super.onDestroy()
     }
