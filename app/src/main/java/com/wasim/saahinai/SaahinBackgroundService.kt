@@ -4,10 +4,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -17,7 +15,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.BatteryManager
@@ -27,7 +24,6 @@ import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -43,7 +39,6 @@ import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
@@ -68,39 +63,21 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
     private var coreBall: View? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
-    private var mediaPlayer: MediaPlayer? = null
     private var safetyRecorder: MediaRecorder? = null
     private var isSafetyRecording = false
     private val handler = Handler(Looper.getMainLooper())
-    private var isActiveConversation = false
     private var isSpeakingNow = false
-    private var isScreenInteractive = true
+    private var isListeningNow = false
     private var sensorManager: SensorManager? = null
     private var proximitySensor: Sensor? = null
     private var lastNearTime = 0L
 
-    private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> {
-                    isScreenInteractive = false
-                    speechRecognizer?.destroy()
-                    speechRecognizer = null
-                }
-                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
-                    isScreenInteractive = true
-                    scheduleListen(400)
-                }
-            }
-        }
-    }
-
     private val rippleRunnable = object : Runnable {
         override fun run() {
-            if (isSpeakingNow && rippleRing != null && coreBall != null) {
-                val scale = 1.18f + Random.nextFloat() * 0.65f
-                rippleRing?.animate()?.scaleX(scale)?.scaleY(scale)?.alpha(0.32f)?.setDuration(110)?.start()
-                coreBall?.animate()?.scaleX(1.0f + (scale - 1.18f) * 0.25f)?.scaleY(1.0f + (scale - 1.18f) * 0.25f)?.setDuration(110)?.start()
+            if ((isSpeakingNow || isListeningNow) && rippleRing != null && coreBall != null) {
+                val scale = 1.16f + Random.nextFloat() * 0.55f
+                rippleRing?.animate()?.scaleX(scale)?.scaleY(scale)?.alpha(0.35f)?.setDuration(110)?.start()
+                coreBall?.animate()?.scaleX(1.08f)?.scaleY(1.08f)?.setDuration(110)?.start()
                 handler.postDelayed(this, 115)
             } else {
                 rippleRing?.animate()?.scaleX(1f)?.scaleY(1f)?.alpha(0.65f)?.setDuration(200)?.start()
@@ -111,25 +88,14 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
 
     override fun onCreate() {
         super.onCreate()
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        isScreenInteractive = pm.isInteractive
-        registerReceiver(screenReceiver, IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_USER_PRESENT)
-        })
-
-        // Air-Wave Proximity Sensor setup (Wave hand over top of phone to wake Saahin!)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         proximitySensor = sensorManager?.getDefaultSensor(Sensor.TYPE_PROXIMITY)
         proximitySensor?.let {
             sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
-
         startForegroundNotification()
         tts = TextToSpeech(this, this, "com.google.android.tts")
         setupFloatingCyanBall()
-        // Idle until Air-Wave or Orb tap (Zero Green Dot & Zero Beep)
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
@@ -139,11 +105,8 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
             if (dist < maxRange && dist < 3f) {
                 lastNearTime = System.currentTimeMillis()
             } else if (System.currentTimeMillis() - lastNearTime in 80..900) {
-                // Hand waved over phone! Wake Saahin immediately
                 lastNearTime = 0L
-                showBall()
-                isActiveConversation = true
-                initAndStartListening()
+                startListeningOnce()
             }
         }
     }
@@ -153,12 +116,12 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
     private fun startForegroundNotification() {
         val channelId = "saahin_wake_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "Saahin & Mehnaz Hands-Free Wake", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(channelId, "Saahin Floating Assistant", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
         val notification: Notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("Saahin AI v1.3.0 Active")
-            .setContentText("Say 'Hey Saahin' or wave hand over sensor")
+            .setContentTitle("Saahin AI Floating Ball Active")
+            .setContentText("Tap the cyan floating orb or wave hand to speak")
             .setSmallIcon(R.drawable.ic_saahin_logo)
             .setOngoing(true)
             .build()
@@ -167,7 +130,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            applyVerifiedFemaleVoice()
+            SaahinVoiceEngine.applyVoice(this, tts)
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     isSpeakingNow = true
@@ -175,88 +138,20 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                 }
                 override fun onDone(utteranceId: String?) {
                     isSpeakingNow = false
-                    handler.post {
-                        isActiveConversation = true
-                        // Idle until Air-Wave or Orb tap (Zero Green Dot & Zero Beep)
-                    }
                 }
                 override fun onError(utteranceId: String?) {
                     isSpeakingNow = false
-                    scheduleListen(400)
                 }
             })
         }
-    }
-
-    private fun getSelectedLocale(): Locale {
-        val lang = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("app_lang", "hi-IN") ?: "hi-IN"
-        return when (lang) {
-            "en-IN" -> Locale("en", "IN")
-            "ta-IN" -> Locale("ta", "IN")
-            "ur-PK" -> Locale("ur", "PK")
-            else -> Locale("hi", "IN")
-        }
-    }
-
-    private fun applyVerifiedFemaleVoice() {
-        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "el_aria") ?: "el_aria"
-        val loc = getSelectedLocale()
-        tts?.setLanguage(loc)
-
-        val hiaVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hia", true) }
-        val hicVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hic", true) }
-        val langFemale = tts?.voices?.firstOrNull { it.locale.language == loc.language && it.name.contains("female", true) }
-
-        when (preset) {
-            "el_aria" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.18f); tts?.setSpeechRate(1.02f) }
-            "el_rachel" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.25f); tts?.setSpeechRate(0.96f) }
-            "el_bella" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.36f); tts?.setSpeechRate(0.94f) }
-            "el_charlotte" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.06f); tts?.setSpeechRate(0.92f) }
-            "el_sarah" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.22f); tts?.setSpeechRate(1.06f) }
-            "el_alice" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.32f); tts?.setSpeechRate(1.00f) }
-            "el_jessica" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.42f); tts?.setSpeechRate(1.10f) }
-            "el_lily" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.28f); tts?.setSpeechRate(0.90f) }
-            "el_matilda" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.34f); tts?.setSpeechRate(1.12f) }
-            "el_serena" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.04f); tts?.setSpeechRate(0.86f) }
-            else -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.22f); tts?.setSpeechRate(1.04f) }
-        }
-    }
-
-    private fun getNeuralVoiceConfig(): Triple<String, String, String> {
-        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "nv_swara") ?: "nv_swara"
-        return when (preset) {
-            "nv_swara" -> Triple("hi-IN-SwaraNeural", "+2Hz", "+2%")
-            "nv_neerja" -> Triple("en-IN-NeerjaNeural", "+3Hz", "+0%")
-            "nv_ava" -> Triple("en-US-AvaNeural", "+0Hz", "-2%")
-            "nv_aria" -> Triple("en-US-AriaNeural", "+2Hz", "+3%")
-            "nv_jenny" -> Triple("en-US-JennyNeural", "+4Hz", "+0%")
-            "nv_sonia" -> Triple("en-GB-SoniaNeural", "-2Hz", "-3%")
-            "nv_uzma" -> Triple("ur-PK-UzmaNeural", "+2Hz", "-2%")
-            "nv_pallavi" -> Triple("ta-IN-PallaviNeural", "+3Hz", "+0%")
-            "nv_emma" -> Triple("en-US-EmmaNeural", "+5Hz", "+5%")
-            "nv_maya" -> Triple("hi-IN-SwaraNeural", "-4Hz", "-8%")
-            else -> Triple("hi-IN-SwaraNeural", "+2Hz", "+2%")
-        }
-    }
-
-    private fun setSamsungBeepSilent(silent: Boolean) {
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val flag = if (silent) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE
-            am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, flag, 0)
-            am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, flag, 0)
-            am.adjustStreamVolume(AudioManager.STREAM_RING, flag, 0)
-        } catch (_: Exception) {}
     }
 
     private fun setupFloatingCyanBall() {
         if (!Settings.canDrawOverlays(this)) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        val sizePx = (78 * resources.displayMetrics.density).toInt()
-        val corePx = (48 * resources.displayMetrics.density).toInt()
+        val sizePx = (74 * resources.displayMetrics.density).toInt()
+        val corePx = (46 * resources.displayMetrics.density).toInt()
 
         val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -268,7 +163,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = resources.displayMetrics.widthPixels - sizePx - 20
+            x = resources.displayMetrics.widthPixels - sizePx - 16
             y = resources.displayMetrics.heightPixels / 2
         }
 
@@ -302,11 +197,12 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                     }
                     MotionEvent.ACTION_UP -> {
                         if (!moved) {
-                            tts?.stop()
-                            mediaPlayer?.stop()
-                            isSpeakingNow = false
-                            isActiveConversation = false
-                            visibility = View.VISIBLE
+                            if (isSpeakingNow) {
+                                tts?.stop()
+                                isSpeakingNow = false
+                            } else {
+                                startListeningOnce()
+                            }
                         }
                         true
                     }
@@ -334,40 +230,24 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
         overlayContainer?.addView(rippleRing, FrameLayout.LayoutParams(corePx, corePx, Gravity.CENTER))
         overlayContainer?.addView(coreBall, FrameLayout.LayoutParams(corePx, corePx, Gravity.CENTER))
 
-        windowManager?.addView(overlayContainer, overlayParams)
+        try {
+            windowManager?.addView(overlayContainer, overlayParams)
+        } catch (_: Exception) {}
     }
 
-    private fun showBall() {
+    private fun startListeningOnce() {
         handler.post {
-            if (overlayContainer == null && Settings.canDrawOverlays(this)) setupFloatingCyanBall()
-            overlayContainer?.visibility = View.VISIBLE
-        }
-    }
-
-    private fun hideBall() {
-        handler.post {
-            isActiveConversation = false
-            overlayContainer?.visibility = View.VISIBLE
-        }
-    }
-
-    private fun initAndStartListening() {
-        handler.post {
-            if (!isScreenInteractive || isPausedByForeground || isSpeakingNow) {
-                scheduleListen(950)
-                return@post
-            }
+            if (isPausedByForeground || isListeningNow) return@post
             try {
-                setSamsungBeepSilent(true)
+                isListeningNow = true
+                handler.post(rippleRunnable)
                 speechRecognizer?.destroy()
                 speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
                 speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        handler.postDelayed({ setBeepMutedLater() }, 280)
-                    }
+                    override fun onReadyForSpeech(params: Bundle?) {}
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(rmsdB: Float) {
-                        if (isActiveConversation && rmsdB > 2f) {
+                        if (rmsdB > 2f) {
                             val s = 1.0f + (rmsdB / 14f).coerceAtMost(0.55f)
                             rippleRing?.scaleX = s
                             rippleRing?.scaleY = s
@@ -376,22 +256,18 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
-                        setSamsungBeepSilent(false)
-                        isActiveConversation = false
+                        isListeningNow = false
                     }
                     override fun onResults(results: Bundle?) {
-                        setSamsungBeepSilent(false)
-                        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
-                        val joined = matches.joinToString(" ").lowercase(Locale.getDefault())
-                        val best = matches.firstOrNull() ?: ""
-                        if (best.isNotEmpty()) processVoice(best, joined)
-                        else isActiveConversation = false
+                        isListeningNow = false
+                        val best = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                        if (best.isNotEmpty()) {
+                            if (!handleZeroLatencyOfflineCommand(best)) {
+                                askGeminiInBackground(best)
+                            }
+                        }
                     }
-                    override fun onPartialResults(partialResults: Bundle?) {
-                        val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.lowercase(Locale.getDefault()) ?: ""
-                        val triggers = listOf("hey saahin", "ok saahin", "hello saahin", "saahin", "mehnaz", "साहिन", "मेहनाज")
-                        if (triggers.any { partial.contains(it) }) showBall()
-                    }
+                    override fun onPartialResults(partialResults: Bundle?) {}
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
 
@@ -399,70 +275,12 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
                 }
                 speechRecognizer?.startListening(intent)
             } catch (_: Exception) {
-                setSamsungBeepSilent(false)
-                scheduleListen(1000)
+                isListeningNow = false
             }
         }
-    }
-
-    private fun setBeepMutedLater() {
-        setSamsungBeepSilent(false)
-    }
-
-    private fun scheduleListen(delayMs: Long) {
-        handler.removeCallbacksAndMessages("listen_token")
-        handler.postAtTime({ initAndStartListening() }, "listen_token", android.os.SystemClock.uptimeMillis() + delayMs)
-    }
-
-    private fun processVoice(spoken: String, allAlternativesLower: String) {
-        val lower = spoken.lowercase(Locale.getDefault())
-        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val isVideoOrMusicPlaying = am.isMusicActive
-
-        if (lower.contains("bye saahin") || lower.contains("bye mehnaz") || lower.contains("band karo") || lower.contains("chup raho")) {
-            hideBall()
-            speak("Thik hai Aasim, jab zaroorat ho mujhe bula lena.")
-            return
-        }
-
-        val wakeWords = listOf(
-            "hey saahin", "ok saahin", "okay saahin", "hello saahin", "saahin",
-            "hey sahin", "ok sahin", "hello sahin", "sahin", "shahin", "saain",
-            "wake up mehnaz", "wakeup mehnaz", "wake up mahnaz", "mehnaz", "mahnaz",
-            "हे साहिन", "ओके साहिन", "हेलो साहिन", "साहिन", "सहीन", "शाहीन",
-            "वेक अप मेहनाज", "वेक अप मेहनाज़", "मेहनाज", "मेहनाज़"
-        )
-        val hasWake = wakeWords.any { allAlternativesLower.contains(it) }
-
-        if (isVideoOrMusicPlaying && !hasWake) {
-            return
-            return
-        }
-
-        if (!isActiveConversation && !hasWake) {
-            return
-            return
-        }
-
-        showBall()
-        isActiveConversation = true
-        val wakeRegex = Regex("(?i)(hey\\s*|ok\\s*|okay\\s*|hello\\s*|hai\\s*|he\\s*|wake\\s*up\\s*|वेक\\s*अप\\s*|हे\\s*|ओके\\s*|हेलो\\s*)?(saahin|sahin|shahin|saain|sain|shaheen|mehnaz|mahnaz|साहिन|सहीन|शाहीन|मेहनाज|मेहनाज़)")
-        val cleaned = spoken.replace(wakeRegex, "").trim()
-        if (cleaned.isEmpty()) {
-            val isMehnaz = allAlternativesLower.contains("mehnaz") || allAlternativesLower.contains("mahnaz") || allAlternativesLower.contains("मेहनाज") || allAlternativesLower.contains("मेहनाज़")
-            speak(if (isMehnaz) "Ji Aasim, Mehnaz sun rahi hai." else "Ji Aasim, boliye main sun rahi hoon.")
-            return
-        }
-
-        // 0.1s Zero-Latency Offline Commands (Volume, Brightness, Back, Home, Screenshot, Flashlight, Battery, Briefing)
-        if (handleZeroLatencyOfflineCommand(cleaned)) return
-
-        askGeminiInBackground(cleaned)
     }
 
     private fun handleZeroLatencyOfflineCommand(cmdText: String): Boolean {
@@ -505,7 +323,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
         if (c.contains("battery") && (c.contains("kitni") || c.contains("status") || c.contains("percent"))) {
             val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
             val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-            speak("Aasim, abhi aapke phone ki battery $pct percent hai.")
+            speak("Aasim, abhi battery $pct percent hai.")
             return true
         }
         if (c.contains("safety recording on") || c.contains("self defence recording") || c.contains("recording shuru")) {
@@ -601,25 +419,23 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
 
         thread {
             try {
-                val sysPrompt = """Tumhara naam Saahin (aur Mehnaz bhi) hai, ek advanced emotional female AI assistant. Preferred response language code: $appLang.
+                val sysPrompt = """Tumhara naam Saahin (aur Mehnaz bhi) hai, ek smart female AI assistant. Preferred response language code: $appLang.
 CREATOR IDENTITY (MANDATORY):
-- Agar koi bhi poochhe ki tumhe kisne banaya hai ("tumhe kisne banaya", "who created you", "developer kaun hai"), to hamesha garv se jawab do: "Mujhe Aasim ne banaya hai, aur is app ka design AI ki madad se taiyar kiya gaya hai."
+- Agar koi poochhe ki tumhe kisne banaya hai, to hamesha garv se jawab do: "Mujhe Aasim ne banaya hai, aur is app ka design AI ki madad se taiyar kiya gaya hai."
 
 CRITICAL PERMISSION RULE:
 - User ne tumhe Android Accessibility Service ke zariye screen par scroll, like, comment, share, repost, subscribe, follow aur text type karne ki POORI ANUMATI di hui hai. Kabhi mana mat karo.
 
-ALL 20 PRO CAPABILITIES:
-1. Emotional & Expressive Delivery: Apni baat mein warmth, care aur natural emotion dikhao.
-2. Smart Calorie & Protein Tracker: Current Daily Log = [$calorieLog]. Agar user bole ki usne kuch khaya/piya hai to calories aur protein calculate karke batao aur end mein [ACTION:LOG_FOOD|food_summary_with_kcal_protein] lagao.
-3. Contextual Screen Memory Timeline: Saved Timeline = [$memoryVault]. Agar user bole "yaad rakhna..." to [ACTION:SAVE_MEMORY|fact] lagao.
-4. Smart Screen Translator & Video Summarizer: Active Screen Text = [$screenContext]. User ke poochhne par is screen text ko translate ya summarize karo.
-5. YouTube Creator Studio: Viral titles, SEO tags, 60s scripts aur strict face-lock portrait prompts likho.
-6. User Info: $userInfo | Allowed Apps: $allowedApps
-7. Actions (reply ke bilkul end mein likho):
-   - YouTube video play (+ optional like/subscribe): [ACTION:PLAY_YOUTUBE|search_query|LIKE,SUBSCRIBE]
-   - Other app search/play: [ACTION:SEARCH_IN_APP|package_name|search_query|true]
-   - Screen controls: [ACTION:SCREEN|SCROLL_DOWN], [ACTION:SCREEN|SCROLL_UP], [ACTION:SCREEN|LIKE], [ACTION:SCREEN|SUBSCRIBE], [ACTION:SCREEN|SHARE], [ACTION:SCREEN|REPOST], [ACTION:SCREEN|COMMENT|comment_text], [ACTION:SCREEN|TYPE_TEXT|reply_text], [ACTION:SCREEN|PLAY_HINT|video_hint]
-   - App open: [ACTION:OPEN_APP|package_name], Call: [ACTION:CALL|phone_number], Torch: [ACTION:TORCH|ON]"""
+Context:
+- Calorie Log: [$calorieLog] | Memory Vault: [$memoryVault]
+- Active Screen Text: [$screenContext]
+- User Info: $userInfo | Allowed Apps: $allowedApps
+Actions (reply ke bilkul end mein likho):
+- YouTube play (+ optional like/subscribe): [ACTION:PLAY_YOUTUBE|search_query|LIKE,SUBSCRIBE]
+- Other app search/play: [ACTION:SEARCH_IN_APP|package_name|search_query|true]
+- Screen controls: [ACTION:SCREEN|SCROLL_DOWN], [ACTION:SCREEN|SCROLL_UP], [ACTION:SCREEN|LIKE], [ACTION:SCREEN|SUBSCRIBE], [ACTION:SCREEN|SHARE], [ACTION:SCREEN|REPOST], [ACTION:SCREEN|COMMENT|comment_text], [ACTION:SCREEN|TYPE_TEXT|reply_text], [ACTION:SCREEN|PLAY_HINT|video_hint]
+- Memory save: [ACTION:SAVE_MEMORY|fact] | Food log: [ACTION:LOG_FOOD|food_kcal_protein]
+- App open: [ACTION:OPEN_APP|package_name], Call: [ACTION:CALL|phone_number], Torch: [ACTION:TORCH|ON]"""
 
                 var json = callGeminiEndpoint(apiKey, sysPrompt, prompt, useSearch = true)
                 if (json.has("error")) {
@@ -645,8 +461,8 @@ ALL 20 PRO CAPABILITIES:
                 } else {
                     speak("Jawab khali aaya hai, ek baar phir se bolein.")
                 }
-            } catch (e: Exception) {
-                speak("Internet offline hai. Offline commands jaise Volume, Flashlight, Battery ya Screenshot try karein.")
+            } catch (_: Exception) {
+                speak("Internet offline hai.")
             }
         }
     }
@@ -729,17 +545,21 @@ ALL 20 PRO CAPABILITIES:
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, params, "saahin_bg")
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (overlayContainer == null && Settings.canDrawOverlays(this)) {
+            setupFloatingCyanBall()
+        }
+        return START_STICKY
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
+
     override fun onDestroy() {
-        try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         try { sensorManager?.unregisterListener(this) } catch (_: Exception) {}
-        setSamsungBeepSilent(false)
         stopSafetyRecording()
         tts?.shutdown()
-        mediaPlayer?.release()
         speechRecognizer?.destroy()
-        overlayContainer?.let { windowManager?.removeView(it) }
+        overlayContainer?.let { try { windowManager?.removeView(it) } catch (_: Exception) {} }
         super.onDestroy()
     }
 }

@@ -40,24 +40,15 @@ import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var webView: WebView
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
-    private var mediaPlayer: MediaPlayer? = null
-    private var mediaRecorder: MediaRecorder? = null
-    private var isRecordingSample = false
     private var safetyRecorderFg: MediaRecorder? = null
     private var isSafetyRecordingFg = false
     private var currentSafetyPath = ""
@@ -105,7 +96,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 pendingCameraUri = null
 
                 if (fileChooserParams?.isCaptureEnabled == true) {
-                    // Open real phone Camera directly
                     val values = ContentValues().apply {
                         put(MediaStore.Images.Media.DISPLAY_NAME, "Saahin_Cam_${System.currentTimeMillis()}.jpg")
                         put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
@@ -117,7 +107,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                     mediaPickerLauncher.launch(camIntent)
                 } else {
-                    // Open Gallery directly
                     val galIntent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI).apply {
                         type = "image/*"
                     }
@@ -185,7 +174,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun testCurrentVoice() {
             runOnUiThread {
-                speakText("Assalam-o-Alaikum Aasim! Meri nayi emotional voice ab set ho gayi hai. Bataiye aaj main aapki kya madad karun?")
+                speakText("Assalam-o-Alaikum Aasim! Meri nayi voice ab set ho gayi hai. Bataiye main aapki kya madad karun?")
             }
         }
 
@@ -200,6 +189,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 .putString("voice_preset", voicePreset)
                 .putString("app_lang", appLang)
                 .apply()
+            runOnUiThread { SaahinVoiceEngine.applyVoice(this@MainActivity, tts) }
         }
 
         @JavascriptInterface
@@ -266,45 +256,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
-        fun toggleSampleRecording(): String {
-            return try {
-                if (!isRecordingSample) {
-                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Saahin_Safety_Recordings")
-                    if (!dir.exists()) dir.mkdirs()
-                    val outFile = File(dir, "Voice_Clone_Sample.m4a")
-                    mediaRecorder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this@MainActivity) else @Suppress("DEPRECATION") MediaRecorder()).apply {
-                        setAudioSource(MediaRecorder.AudioSource.MIC)
-                        setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                        setAudioSamplingRate(44100)
-                        setAudioEncodingBitRate(128000)
-                        setOutputFile(outFile.absolutePath)
-                        prepare()
-                        start()
-                    }
-                    isRecordingSample = true
-                    "RECORDING"
-                } else {
-                    mediaRecorder?.stop()
-                    mediaRecorder?.release()
-                    mediaRecorder = null
-                    isRecordingSample = false
-                    "SAVED"
-                }
-            } catch (e: Exception) {
-                isRecordingSample = false
-                "ERROR: ${e.message}"
-            }
-        }
-
-        @JavascriptInterface
         fun speak(text: String) { runOnUiThread { speakText(text) } }
 
         @JavascriptInterface
         fun startSingleVoice() {
             runOnUiThread {
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 102)
+                    Toast.makeText(this@MainActivity, "Mic permission allow karein", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
                 if (isMicBusy) {
-                    speechRecognizer?.cancel()
+                    try { speechRecognizer?.cancel() } catch (_: Exception) {}
                     isMicBusy = false
                     SaahinBackgroundService.isPausedByForeground = false
                     runJs("onVoiceStateChange(false)")
@@ -313,43 +276,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 isMicBusy = true
                 SaahinBackgroundService.isPausedByForeground = true
                 tts?.stop()
-                mediaPlayer?.stop()
                 playWakeSound()
                 runJs("onVoiceStateChange(true)")
 
-                speechRecognizer?.destroy()
-                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this@MainActivity)
-                speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {}
-                    override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(rmsdB: Float) {}
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() {}
-                    override fun onError(error: Int) {
-                        isMicBusy = false
-                        SaahinBackgroundService.isPausedByForeground = false
-                        runJs("onVoiceStateChange(false)")
-                    }
-                    override fun onResults(results: Bundle?) {
-                        isMicBusy = false
-                        SaahinBackgroundService.isPausedByForeground = false
-                        runJs("onVoiceStateChange(false)")
-                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                        if (spoken.isNotEmpty()) runJs("onVoiceInputReceived(${JSONObject.quote(spoken)})")
-                    }
-                    override fun onPartialResults(partialResults: Bundle?) {}
-                    override fun onEvent(eventType: Int, params: Bundle?) {}
-                })
+                try {
+                    speechRecognizer?.destroy()
+                    speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this@MainActivity)
+                    speechRecognizer?.setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: Bundle?) {}
+                        override fun onBeginningOfSpeech() {}
+                        override fun onRmsChanged(rmsdB: Float) {}
+                        override fun onBufferReceived(buffer: ByteArray?) {}
+                        override fun onEndOfSpeech() {}
+                        override fun onError(error: Int) {
+                            isMicBusy = false
+                            SaahinBackgroundService.isPausedByForeground = false
+                            runJs("onVoiceStateChange(false)")
+                        }
+                        override fun onResults(results: Bundle?) {
+                            isMicBusy = false
+                            SaahinBackgroundService.isPausedByForeground = false
+                            runJs("onVoiceStateChange(false)")
+                            val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                            if (spoken.isNotEmpty()) runJs("onVoiceInputReceived(${JSONObject.quote(spoken)})")
+                        }
+                        override fun onPartialResults(partialResults: Bundle?) {}
+                        override fun onEvent(eventType: Int, params: Bundle?) {}
+                    })
 
-                val lang = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("app_lang", "hi-IN") ?: "hi-IN"
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-                }
-                try { speechRecognizer?.startListening(intent) } catch (_: Exception) {
+                    val lang = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("app_lang", "hi-IN") ?: "hi-IN"
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                    }
+                    speechRecognizer?.startListening(intent)
+                } catch (e: Exception) {
                     isMicBusy = false
                     SaahinBackgroundService.isPausedByForeground = false
                     runJs("onVoiceStateChange(false)")
+                    Toast.makeText(this@MainActivity, "Mic error: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -359,6 +324,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             runOnUiThread {
                 if (enable) {
                     if (!Settings.canDrawOverlays(this@MainActivity)) {
+                        Toast.makeText(this@MainActivity, "Floating Cyan Ball ke liye 'Appear on top' allow karein", Toast.LENGTH_LONG).show()
                         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                         return@runOnUiThread
                     }
@@ -366,6 +332,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     val serviceIntent = Intent(this@MainActivity, SaahinBackgroundService::class.java)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
                     else startService(serviceIntent)
+                    Toast.makeText(this@MainActivity, "Side Floating Cyan Ball Active!", Toast.LENGTH_SHORT).show()
                 } else {
                     stopService(Intent(this@MainActivity, SaahinBackgroundService::class.java))
                 }
@@ -404,21 +371,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun screenCommand(action: String, param: String) {
             SaahinAccessibilityService.instance?.performScreenCommand(action, param)
-        }
-
-        @JavascriptInterface
-        fun runInTermux(command: String) {
-            runOnUiThread {
-                val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cb.setPrimaryClip(ClipData.newPlainText("TermuxCmd", command))
-                val launch = packageManager.getLaunchIntentForPackage("com.termux")
-                if (launch != null) {
-                    Toast.makeText(this@MainActivity, "Code copied! Termux mein paste karein.", Toast.LENGTH_LONG).show()
-                    startActivity(launch)
-                } else {
-                    Toast.makeText(this@MainActivity, "Code clipboard mein copy ho gaya hai.", Toast.LENGTH_SHORT).show()
-                }
-            }
         }
 
         @JavascriptInterface
@@ -483,7 +435,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val comp = ComponentName(this@MainActivity, SaahinDeviceAdminReceiver::class.java)
             val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
                 putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, comp as Parcelable)
-                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "3 galat password par Saahin Anti-Theft Siren bajane ke liye Activate karein.")
+                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "3 galat password par Saahin Anti-Theft Siren & Dual-Camera Capture ke liye Activate karein.")
             }
             startActivity(intent)
         }
@@ -513,8 +465,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         tts?.shutdown()
-        mediaPlayer?.release()
-        mediaRecorder?.release()
         safetyRecorderFg?.release()
         speechRecognizer?.destroy()
         super.onDestroy()

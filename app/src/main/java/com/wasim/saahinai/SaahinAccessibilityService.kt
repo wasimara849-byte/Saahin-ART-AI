@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Path
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -76,10 +77,7 @@ class SaahinAccessibilityService : AccessibilityService() {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
         val setOk = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        if (!setOk) {
-            return node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        }
-        return true
+        return if (!setOk) node.performAction(AccessibilityNodeInfo.ACTION_PASTE) else true
     }
 
     fun startAutomation(
@@ -186,7 +184,7 @@ class SaahinAccessibilityService : AccessibilityService() {
             "SCROLL_UP" -> swipeScreen(down = false)
             "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
             "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)
-            "SCREENSHOT" -> if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) else false
+            "SCREENSHOT" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) else false
             "LIKE" -> {
                 val found = clickSocialNode(root, listOf("like", "like this video", "pasand"), listOf("like_button", "row_feed_button_like", "like"))
                 if (!found && pkg.contains("instagram")) {
@@ -210,10 +208,8 @@ class SaahinAccessibilityService : AccessibilityService() {
                 if (edit != null && param.isNotEmpty()) pasteTextIntoNode(edit, param) else false
             }
             "COMMENT" -> {
-                var opened = clickSocialNode(root, listOf("comments", "comment", "add a comment"), listOf("comment_button", "row_feed_button_comment", "comments_entry_point"))
-                if (!opened) {
-                    swipeScreen(down = true)
-                }
+                val opened = clickSocialNode(root, listOf("comments", "comment", "add a comment"), listOf("comment_button", "row_feed_button_comment", "comments_entry_point"))
+                if (!opened) swipeScreen(down = true)
                 if (param.isNotEmpty()) {
                     handler.postDelayed({
                         val r2 = getActiveAppRoot() ?: return@postDelayed

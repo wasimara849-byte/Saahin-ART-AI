@@ -2,6 +2,7 @@ package com.wasim.saahinai
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import java.util.Locale
 
 object SaahinVoiceEngine {
@@ -10,9 +11,9 @@ object SaahinVoiceEngine {
         if (tts == null) return
         val prefs = context.getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
         val preset = prefs.getString("voice_preset", "nv_swara") ?: "nv_swara"
-        val voices = tts.voices?.toList() ?: emptyList()
+        val voices = try { tts.voices?.toList() ?: emptyList() } catch (_: Exception) { emptyList() }
 
-        fun pickVoice(lang: String, country: String, hints: List<String>): android.speech.tts.Voice? {
+        fun pickVoice(lang: String, country: String, hints: List<String>): Voice? {
             for (h in hints) {
                 val found = voices.firstOrNull { it.name.contains(h, true) }
                 if (found != null) return found
@@ -28,7 +29,7 @@ object SaahinVoiceEngine {
             "nv_swara" -> {
                 tts.language = Locale("hi", "IN")
                 pickVoice("hi", "IN", listOf("hi-in-x-hia", "hi-in-x-hie"))?.let { tts.voice = it }
-                tts.setPitch(1.15f)
+                tts.setPitch(1.16f)
                 tts.setSpeechRate(1.02f)
             }
             "nv_neerja" -> {
@@ -88,7 +89,7 @@ object SaahinVoiceEngine {
             else -> {
                 tts.language = Locale("hi", "IN")
                 pickVoice("hi", "IN", listOf("hi-in-x-hia"))?.let { tts.voice = it }
-                tts.setPitch(1.15f)
+                tts.setPitch(1.16f)
                 tts.setSpeechRate(1.02f)
             }
         }
