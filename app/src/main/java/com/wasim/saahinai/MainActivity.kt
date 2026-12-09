@@ -440,6 +440,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
+        fun readActiveScreen(): String {
+            return SaahinAccessibilityService.instance?.readFullScreenText() ?: ""
+        }
+
+        @JavascriptInterface
         fun screenCommand(action: String, param: String) {
             SaahinAccessibilityService.instance?.performScreenCommand(action, param)
         }

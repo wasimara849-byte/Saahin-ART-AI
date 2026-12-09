@@ -4,12 +4,15 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -17,6 +20,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -59,6 +63,24 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
     private val handler = Handler(Looper.getMainLooper())
     private var isActiveConversation = false
     private var isSpeakingNow = false
+    private var isScreenInteractive = true
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    // Pause mic when screen locks so Samsung Green Dot turns OFF & saves battery
+                    isScreenInteractive = false
+                    speechRecognizer?.destroy()
+                    speechRecognizer = null
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    isScreenInteractive = true
+                    scheduleListen(400)
+                }
+            }
+        }
+    }
 
     private val rippleRunnable = object : Runnable {
         override fun run() {
@@ -76,6 +98,13 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
 
     override fun onCreate() {
         super.onCreate()
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        isScreenInteractive = pm.isInteractive
+        registerReceiver(screenReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        })
         startForegroundNotification()
         tts = TextToSpeech(this, this, "com.google.android.tts")
         setupFloatingCyanBall()
@@ -189,6 +218,15 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun setBeepMuted(mute: Boolean) {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val dir = if (mute) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE
+            am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, dir, 0)
+            am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, dir, 0)
+        } catch (_: Exception) {}
+    }
+
     private fun setupFloatingCyanBall() {
         if (!Settings.canDrawOverlays(this)) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -291,15 +329,18 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
 
     private fun initAndStartListening() {
         handler.post {
-            if (isPausedByForeground || isSpeakingNow) {
-                scheduleListen(800)
+            if (!isScreenInteractive || isPausedByForeground || isSpeakingNow) {
+                scheduleListen(900)
                 return@post
             }
             try {
+                setBeepMuted(true)
                 speechRecognizer?.destroy()
                 speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
                 speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {}
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        handler.postDelayed({ setBeepMuted(false) }, 250)
+                    }
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(rmsdB: Float) {
                         if (isActiveConversation && rmsdB > 2f) {
@@ -311,15 +352,17 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
-                        val waitMs = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1100L else 350L
+                        setBeepMuted(false)
+                        val waitMs = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200L else 450L
                         scheduleListen(waitMs)
                     }
                     override fun onResults(results: Bundle?) {
+                        setBeepMuted(false)
                         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
                         val joined = matches.joinToString(" ").lowercase(Locale.getDefault())
                         val best = matches.firstOrNull() ?: ""
                         if (best.isNotEmpty()) processVoice(best, joined)
-                        else scheduleListen(300)
+                        else scheduleListen(350)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
                         val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.lowercase(Locale.getDefault()) ?: ""
@@ -338,6 +381,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                 }
                 speechRecognizer?.startListening(intent)
             } catch (_: Exception) {
+                setBeepMuted(false)
                 scheduleListen(1000)
             }
         }
@@ -366,7 +410,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         val hasWake = wakeWords.any { allAlternativesLower.contains(it) }
 
         if (!isActiveConversation && !hasWake) {
-            scheduleListen(280)
+            scheduleListen(320)
             return
         }
 
@@ -416,43 +460,38 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
             return
         }
 
+        // Capture current screen text if user asks about screen content
+        val screenContext = if (listOf("screen", "padho", "read", "kya likha", "samjhao", "reply").any { prompt.lowercase().contains(it) }) {
+            SaahinAccessibilityService.instance?.readFullScreenText() ?: ""
+        } else ""
+
         thread {
             try {
                 val sysPrompt = """Tumhara naam Saahin (aur Mehnaz bhi) hai, ek smart female AI assistant. Preferred response language code: $appLang.
+CREATOR IDENTITY (MANDATORY):
+- Agar koi bhi poochhe ki tumhe kisne banaya hai ("tumhe kisne banaya", "who created you", "who made you", "developer kaun hai"), to hamesha garv se jawab do: "Mujhe Aasim ne banaya hai, aur is app ka design AI ki madad se taiyar kiya gaya hai."
+
+CRITICAL PERMISSION RULE:
+- User ne tumhe Android Accessibility Service ke zariye screen par scroll, like, comment, share, repost, subscribe, follow aur text type karne ki POORI ANUMATI di hui hai. Kabhi mana mat karo.
+
 Rules:
 1. User ki chuni hui language ($appLang) mein chhota aur natural jawab do.
-2. Har baat par haan mat bolo, pehle samjho.
-CRITICAL PERMISSION RULE:
-- User ne tumhe Android Accessibility Service ke zariye screen par scroll, like, comment, share, repost, subscribe aur follow karne ki POORI ANUMATI (Full Permission) di hui hai.
-- Jab bhi user video/reel ko like, comment, share, subscribe, follow, repost ya screen scroll karne ko bole, KABHI MANA MAT KARO aur hamesha reply ke end mein action tag lagao.
-CRITICAL PERMISSION RULE:
-- User ne tumhe Android Accessibility Service ke zariye screen par scroll, like, comment, share, repost, subscribe aur follow karne ki POORI ANUMATI (Full Permission) di hui hai.
-- Jab bhi user video/reel ko like, comment, share, subscribe, follow, repost ya screen scroll karne ko bole, KABHI MANA MAT KARO aur kabhi mat bolo ki tumhare paas anumati nahi hai.
-- Hamesha turant action tag lagao:
-  * Scroll niche/aage: [ACTION:SCREEN|SCROLL_DOWN]
-  * Scroll upar/peeche: [ACTION:SCREEN|SCROLL_UP]
-  * Like: [ACTION:SCREEN|LIKE]
-  * Subscribe / Follow: [ACTION:SCREEN|SUBSCRIBE]
-  * Share: [ACTION:SCREEN|SHARE]
-  * Repost: [ACTION:SCREEN|REPOST]
-  * Comment: [ACTION:SCREEN|COMMENT|user_ka_comment]
-  * Hint se video play: [ACTION:SCREEN|PLAY_HINT|video_hint]
-3. User info: $userInfo
-4. Allowed Apps JSON: $allowedApps
+2. User info: $userInfo
+3. Allowed Apps JSON: $allowedApps
+4. Current Screen Text (if any): $screenContext
 5. Actions (reply ke bilkul end mein likho):
-   - YouTube par koi video/song search karke play karne ke liye: [ACTION:PLAY_YOUTUBE|search_query]
+   - YouTube par video search + play (aur optional like/subscribe): [ACTION:PLAY_YOUTUBE|search_query|LIKE,SUBSCRIBE]
    - Kisi bhi allowed app (Instagram, Chrome, Spotify, etc.) ko kholkar usme search ya video/reel play karne ke liye: [ACTION:SEARCH_IN_APP|package_name|search_query|true]
-   - Screen par chal rahe YouTube/Instagram video ya reel ko control karne ke liye:
-     * Scroll karne ke liye: [ACTION:SCREEN|SCROLL_DOWN] ya [ACTION:SCREEN|SCROLL_UP]
-     * Like karne ke liye: [ACTION:SCREEN|LIKE]
-     * Subscribe ya Follow karne ke liye: [ACTION:SCREEN|SUBSCRIBE]
-     * Share karne ke liye: [ACTION:SCREEN|SHARE]
-     * Repost karne ke liye: [ACTION:SCREEN|REPOST]
-     * Comment karne ke liye: [ACTION:SCREEN|COMMENT|comment_text]
-     * Screen par dikh rahe kisi video ko user ke hint/topic se play karne ke liye: [ACTION:SCREEN|PLAY_HINT|video_title_or_hint]
-   - Koi allowed app kholne ke liye: [ACTION:OPEN_APP|package_name]
-   - Call karne ke liye: [ACTION:CALL|phone_number]
-   - Flashlight ke liye: [ACTION:TORCH|ON] ya [ACTION:TORCH|OFF]"""
+   - Screen controls:
+     * Scroll: [ACTION:SCREEN|SCROLL_DOWN] ya [ACTION:SCREEN|SCROLL_UP]
+     * Like: [ACTION:SCREEN|LIKE]
+     * Subscribe / Follow: [ACTION:SCREEN|SUBSCRIBE]
+     * Share: [ACTION:SCREEN|SHARE]
+     * Repost: [ACTION:SCREEN|REPOST]
+     * Comment: [ACTION:SCREEN|COMMENT|comment_text]
+     * Auto-type reply in active chat box: [ACTION:SCREEN|TYPE_TEXT|reply_message]
+     * Hint se video play: [ACTION:SCREEN|PLAY_HINT|video_title_or_hint]
+   - App open: [ACTION:OPEN_APP|package_name], Call: [ACTION:CALL|phone_number], Torch: [ACTION:TORCH|ON]"""
 
                 var json = callGeminiEndpoint(apiKey, sysPrompt, prompt, useSearch = true)
                 if (json.has("error")) {
@@ -494,13 +533,13 @@ CRITICAL PERMISSION RULE:
             val cmd = parts[0].trim()
             val param = parts[1].trim()
             handler.postDelayed({ executeSingleAction(cmd, param, parts) }, stepDelay)
-            stepDelay += 1300L
+            stepDelay += 1400L
         }
     }
 
     private fun executeSingleAction(cmd: String, param: String, parts: List<String>) {
-
         if (cmd == "PLAY_YOUTUBE") {
+            val postActs = parts.getOrNull(2)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
             val encoded = URLEncoder.encode(param, "UTF-8")
             val ytIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
                 setPackage("com.google.android.youtube")
@@ -508,7 +547,12 @@ CRITICAL PERMISSION RULE:
             }
             try {
                 startActivity(ytIntent)
-                SaahinAccessibilityService.instance?.startAutomation("com.google.android.youtube", param, true, skipSearchStep = true)
+                val acc = SaahinAccessibilityService.instance
+                if (acc != null) {
+                    acc.startAutomation("com.google.android.youtube", param, true, skipSearchStep = true, postActions = postActs)
+                } else {
+                    handler.postDelayed({ speak("Auto play aur like ke liye pehle Settings mein Accessibility ON karein.") }, 1500)
+                }
             } catch (_: Exception) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -609,6 +653,8 @@ CRITICAL PERMISSION RULE:
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
+        try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
+        setBeepMuted(false)
         tts?.shutdown()
         mediaPlayer?.release()
         speechRecognizer?.destroy()

@@ -29,8 +29,7 @@ class SaahinAccessibilityService : AccessibilityService() {
         instance = this
     }
 
-    private fun getActiveAppRoot(): AccessibilityNodeInfo? {
-        // Ignore our own overlay window and pick the active app window (YouTube, Instagram, Chrome, etc.)
+    fun getActiveAppRoot(): AccessibilityNodeInfo? {
         for (win in windows) {
             val r = win.root ?: continue
             val pkg = r.packageName?.toString() ?: ""
@@ -39,6 +38,26 @@ class SaahinAccessibilityService : AccessibilityService() {
             }
         }
         return rootInActiveWindow
+    }
+
+    fun readFullScreenText(): String {
+        val root = getActiveAppRoot() ?: return ""
+        val sb = StringBuilder()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var count = 0
+        while (queue.isNotEmpty() && count < 60) {
+            val node = queue.removeFirst()
+            if (node.isVisibleToUser) {
+                val t = node.text?.toString()?.trim()
+                if (!t.isNullOrEmpty() && t.length > 2) {
+                    sb.append(t).append(" | ")
+                    count++
+                }
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        }
+        return sb.toString().take(1500)
     }
 
     fun startAutomation(
@@ -107,29 +126,27 @@ class SaahinAccessibilityService : AccessibilityService() {
             3 -> {
                 if (clickOrTapFirstVideo(root)) {
                     stage = 0
-                    if (pendingPostActions.isNotEmpty()) {
-                        var delay = 3600L
-                        for (act in pendingPostActions) {
-                            handler.postDelayed({ performScreenCommand(act, "") }, delay)
-                            delay += 1500L
-                        }
-                    }
+                    runPostActionsChain()
                     return
                 }
-                if (attempts >= 6) {
+                if (attempts >= 5) {
                     val dm = resources.displayMetrics
-                    tapAtCoordinates(dm.widthPixels * 0.5f, dm.heightPixels * 0.36f)
+                    tapAtCoordinates(dm.widthPixels * 0.5f, dm.heightPixels * 0.35f)
                     stage = 0
-                    if (pendingPostActions.isNotEmpty()) {
-                        var delay = 3600L
-                        for (act in pendingPostActions) {
-                            handler.postDelayed({ performScreenCommand(act, "") }, delay)
-                            delay += 1500L
-                        }
-                    }
+                    runPostActionsChain()
                     return
                 }
                 handler.postDelayed({ runAutomationStep() }, 800)
+            }
+        }
+    }
+
+    private fun runPostActionsChain() {
+        if (pendingPostActions.isNotEmpty()) {
+            var delay = 3600L
+            for (act in pendingPostActions) {
+                handler.postDelayed({ performScreenCommand(act, "") }, delay)
+                delay += 1500L
             }
         }
     }
@@ -144,12 +161,23 @@ class SaahinAccessibilityService : AccessibilityService() {
 
     fun performScreenCommand(action: String, param: String = ""): Boolean {
         val root = getActiveAppRoot() ?: return false
+        val pkg = root.packageName?.toString() ?: ""
+        val dm = resources.displayMetrics
+
         return when (action.uppercase()) {
             "SCROLL_DOWN", "SCROLL" -> swipeScreen(down = true)
             "SCROLL_UP" -> swipeScreen(down = false)
-            "LIKE" -> clickSocialNode(root, listOf("like", "like this video", "pasand"), listOf("like_button", "row_feed_button_like"))
-            "SUBSCRIBE" -> clickSocialNode(root, listOf("subscribe", "follow"), listOf("subscribe_button", "follow_button"))
-            "SHARE" -> clickSocialNode(root, listOf("share", "send"), listOf("share_button", "row_feed_button_share"))
+            "LIKE" -> {
+                val found = clickSocialNode(root, listOf("like", "like this video", "pasand"), listOf("like_button", "row_feed_button_like", "like"))
+                if (!found && pkg.contains("instagram")) {
+                    // Double tap center of screen for Instagram Reel/Post like
+                    tapAtCoordinates(dm.widthPixels * 0.5f, dm.heightPixels * 0.45f)
+                    handler.postDelayed({ tapAtCoordinates(dm.widthPixels * 0.5f, dm.heightPixels * 0.45f) }, 90)
+                    true
+                } else found
+            }
+            "SUBSCRIBE" -> clickSocialNode(root, listOf("subscribe", "follow"), listOf("subscribe_button", "follow_button", "subscribe"))
+            "SHARE" -> clickSocialNode(root, listOf("share", "send"), listOf("share_button", "row_feed_button_share", "share"))
             "REPOST" -> {
                 if (clickSocialNode(root, listOf("repost", "remix"), listOf("repost_button"))) {
                     handler.postDelayed({
@@ -158,8 +186,19 @@ class SaahinAccessibilityService : AccessibilityService() {
                     true
                 } else false
             }
+            "TYPE_TEXT" -> {
+                val edit = findEditableNode(root)
+                if (edit != null && param.isNotEmpty()) {
+                    edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                    val args = Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, param)
+                    }
+                    edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                    true
+                } else false
+            }
             "COMMENT" -> {
-                val opened = clickSocialNode(root, listOf("comment", "comments", "add a comment"), listOf("comment_button", "row_feed_button_comment"))
+                val opened = clickSocialNode(root, listOf("comment", "comments", "add a comment"), listOf("comment_button", "row_feed_button_comment", "comment"))
                 if (opened && param.isNotEmpty()) {
                     handler.postDelayed({
                         val r2 = getActiveAppRoot() ?: return@postDelayed
@@ -198,7 +237,7 @@ class SaahinAccessibilityService : AccessibilityService() {
 
             val idMatch = viewIds.any { idName.endsWith(it) || idName.contains(it) }
             val textMatch = keywords.any { k ->
-                txt == k || txt.startsWith("$k ") || desc == k || desc.startsWith("$k ") || desc.contains(" $k ")
+                txt == k || txt.startsWith("$k ") || desc == k || desc.startsWith("$k ") || desc.contains(" $k ") || desc.contains(k)
             }
 
             if ((idMatch || textMatch) && !desc.contains("dislike") && !desc.contains("unlike") && !txt.contains("subscribed") && !txt.contains("following")) {
