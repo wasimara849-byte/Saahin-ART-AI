@@ -1,3 +1,5 @@
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 package com.wasim.saahinai
 
 import android.Manifest
@@ -519,6 +521,33 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun clickOnScreen(text: String): Boolean {
             return SaahinAccessibilityService.instance?.clickByText(text) ?: false
+        }
+
+        @JavascriptInterface
+        fun openAntiTheftAdmin() {
+            val comp = ComponentName(this@MainActivity, SaahinDeviceAdminReceiver::class.java)
+            val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, comp)
+                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "3 galat password attempts par Anti-Theft Siren bajane ke liye isse Activate karein.")
+            }
+            startActivity(intent)
+        }
+
+        @JavascriptInterface
+        fun openNotificationAccess() {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        @JavascriptInterface
+        fun saveMemoryFact(fact: String) {
+            val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+            val old = prefs.getString("memory_vault", "") ?: ""
+            prefs.edit().putString("memory_vault", "$old | $fact".trim(' ', '|')).apply()
+        }
+
+        @JavascriptInterface
+        fun getMemoryVault(): String {
+            return getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("memory_vault", "") ?: ""
         }
 
         @JavascriptInterface

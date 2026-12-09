@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v1.0.9</title>
+<title>Saahin AI v1.1.0</title>
 <style>
   :root {
     --bg-main: #070b14;
@@ -124,7 +124,7 @@
       </svg>
     </div>
     <div class="title-wrap">
-      <h1>Saahin AI <span class="ver-tag">v1.0.9</span></h1>
+      <h1>Saahin AI <span class="ver-tag">v1.1.0</span></h1>
       <div class="status-badge"><span class="status-dot"></span><span id="statusText">Online • Image Studio, Voice &amp; Screen AI</span></div>
     </div>
   </div>
@@ -192,10 +192,12 @@
 
 <!-- Hidden File Input -->
 <input type="file" id="photoUploadInput" accept="image/*" style="display:none" onchange="handlePhotoSelected(event)">
+<input type="file" id="cameraVisionInput" accept="image/*" capture="environment" style="display:none" onchange="handlePhotoSelected(event)">
 
 <!-- Multi-line Input Dock + Upload Button + Spaced Cyan Voice Ball -->
 <div class="input-bar">
   <div class="input-pill">
+    <button class="attach-btn" onclick="document.getElementById('cameraVisionInput').click()" title="Live Camera Vision"><svg class="ico" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
     <button class="attach-btn" onclick="document.getElementById('photoUploadInput').click()" title="Upload Photo to Edit">
       <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
     </button>
@@ -280,7 +282,15 @@
 
   <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openAccessibilitySettings()">
     <svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-    Enable Screen Automation (Accessibility)
+    1. Enable Screen Automation (Accessibility)
+  </button>
+  <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openAntiTheftAdmin()">
+    <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    2. Activate Anti-Theft (3 Wrong Password Alarm)
+  </button>
+  <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openNotificationAccess()">
+    <svg class="ico" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    3. Enable Smart Notification Reader
   </button>
   <button class="save-primary" onclick="saveSettings()">Save &amp; Sync All Settings</button>
 </div>
@@ -724,7 +734,8 @@ async function sendMessage(fromVoice = false) {
 
   showThinking();
 
-  const isImgRequest = !!attachedB64 || /(generate|create|draw|make|design|edit)\s+(an?\s+)?(image|photo|picture|art|wallpaper|logo|poster)|(image|photo|tasveer|chitra|logo|wallpaper)\s+(banao|bana\s*do|edit|badlo|generate)/i.test(finalPrompt);
+  const isEditOrGen = /(generate|create|draw|make|design|edit)\s+(an?\s+)?(image|photo|picture|art|wallpaper|logo|poster)|(image|photo|tasveer|chitra|logo|wallpaper)\s+(banao|bana\s*do|edit|badlo|generate)/i.test(finalPrompt);
+  const isImgRequest = isEditOrGen;
   if (isImgRequest) {
     try {
       const imgDataUrl = await generateOrEditImage(apiKey, finalPrompt, attachedB64, attachedMime);
@@ -769,15 +780,19 @@ CRITICAL PERMISSION RULE:
 4. User ke baare mein jaankari: ${userInfo}
 5. Allowed Apps jinhe tum khol sakte ho: ${allowedList}
 6. Actions:
+   - Memory Vault mein save karne ke liye (jab user bole yaad rakhna): [ACTION:SAVE_MEMORY|fact]
    - YouTube video/song search + play: [ACTION:PLAY_YOUTUBE|search_query]
    - Kisi bhi allowed app mein search/play: [ACTION:SEARCH_IN_APP|package_name|search_query|true]
    - Screen video/reel controls: [ACTION:SCREEN|SCROLL_DOWN], [ACTION:SCREEN|SCROLL_UP], [ACTION:SCREEN|LIKE], [ACTION:SCREEN|SUBSCRIBE], [ACTION:SCREEN|SHARE], [ACTION:SCREEN|REPOST], [ACTION:SCREEN|COMMENT|comment_text], [ACTION:SCREEN|PLAY_HINT|video_title_or_hint]
    - App open: [ACTION:OPEN_APP|package_name], Call: [ACTION:CALL|phone_number], Torch: [ACTION:TORCH|ON]`;
 
-  const contents = chat.messages.slice(-10).map(m => ({
-    role: m.role === 'user' ? 'user' : 'model',
-    parts: [{ text: m.text }]
-  }));
+  const contents = chat.messages.slice(-10).map((m, idx, arr) => {
+    const p = [{ text: m.text }];
+    if (idx === arr.length - 1 && attachedB64) {
+      p.push({ inlineData: { mimeType: attachedMime, data: attachedB64 } });
+    }
+    return { role: m.role === 'user' ? 'user' : 'model', parts: p };
+  });
 
   const modelName = 'gemini-3.5-flash-lite';
 
@@ -832,7 +847,8 @@ function handleActionTag(reply) {
       const parts = m[1].split('|');
       const cmd = parts[0].trim();
       const param = (parts[1] || '').trim();
-      if (cmd === 'PLAY_YOUTUBE') AndroidBridge.playYouTube(param);
+      if (cmd === 'SAVE_MEMORY') AndroidBridge.saveMemoryFact(param);
+      else if (cmd === 'PLAY_YOUTUBE') AndroidBridge.playYouTube(param);
       else if (cmd === 'SEARCH_IN_APP') AndroidBridge.searchInApp(param, (parts[2] || '').trim(), (parts[3] || 'true').trim() === 'true');
       else if (cmd === 'SCREEN') AndroidBridge.screenCommand(param, (parts[2] || '').trim());
       else if (cmd === 'OPEN_APP') AndroidBridge.openApp(param);

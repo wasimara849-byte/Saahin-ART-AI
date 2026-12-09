@@ -46,18 +46,22 @@ class SaahinAccessibilityService : AccessibilityService() {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var count = 0
-        while (queue.isNotEmpty() && count < 60) {
+        while (queue.isNotEmpty() && count < 75) {
             val node = queue.removeFirst()
             if (node.isVisibleToUser) {
                 val t = node.text?.toString()?.trim()
+                val d = node.contentDescription?.toString()?.trim()
                 if (!t.isNullOrEmpty() && t.length > 2) {
                     sb.append(t).append(" | ")
+                    count++
+                } else if (!d.isNullOrEmpty() && d.length > 8) {
+                    sb.append(d).append(" | ")
                     count++
                 }
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
         }
-        return sb.toString().take(1500)
+        return sb.toString().take(2000)
     }
 
     fun startAutomation(
@@ -170,7 +174,6 @@ class SaahinAccessibilityService : AccessibilityService() {
             "LIKE" -> {
                 val found = clickSocialNode(root, listOf("like", "like this video", "pasand"), listOf("like_button", "row_feed_button_like", "like"))
                 if (!found && pkg.contains("instagram")) {
-                    // Double tap center of screen for Instagram Reel/Post like
                     tapAtCoordinates(dm.widthPixels * 0.5f, dm.heightPixels * 0.45f)
                     handler.postDelayed({ tapAtCoordinates(dm.widthPixels * 0.5f, dm.heightPixels * 0.45f) }, 90)
                     true
@@ -198,25 +201,40 @@ class SaahinAccessibilityService : AccessibilityService() {
                 } else false
             }
             "COMMENT" -> {
+                // Step 1: Open comment panel / section
                 val opened = clickSocialNode(root, listOf("comment", "comments", "add a comment"), listOf("comment_button", "row_feed_button_comment", "comment"))
-                if (opened && param.isNotEmpty()) {
+                if (param.isNotEmpty()) {
+                    // Step 2: Tap "Add a comment..." placeholder inside YouTube/Instagram comment sheet
                     handler.postDelayed({
                         val r2 = getActiveAppRoot() ?: return@postDelayed
-                        val edit = findEditableNode(r2)
-                        if (edit != null) {
-                            edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-                            edit.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                            val args = Bundle().apply {
-                                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, param)
-                            }
-                            edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                            handler.postDelayed({
-                                getActiveAppRoot()?.let { r3 ->
-                                    clickSocialNode(r3, listOf("post", "send", "comment"), listOf("send_button", "post_button"))
-                                }
-                            }, 800)
+                        var edit = findEditableNode(r2)
+                        if (edit == null) {
+                            clickSocialNode(r2, listOf("add a comment", "add a public comment", "write a comment"), emptyList())
                         }
-                    }, 1300)
+                        // Step 3: Set text into active EditText & click Send button
+                        handler.postDelayed({
+                            val r3 = getActiveAppRoot() ?: return@postDelayed
+                            edit = findEditableNode(r3)
+                            if (edit != null) {
+                                edit!!.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                                edit!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                                val args = Bundle().apply {
+                                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, param)
+                                }
+                                edit!!.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                                handler.postDelayed({
+                                    val r4 = getActiveAppRoot() ?: return@postDelayed
+                                    val sent = clickSocialNode(r4, listOf("send", "post", "comment"), listOf("send_button", "post_button", "send"))
+                                    if (!sent) {
+                                        // Tap right side of input box where YouTube/IG send arrow sits
+                                        val rect = Rect()
+                                        edit!!.getBoundsInScreen(rect)
+                                        tapAtCoordinates(dm.widthPixels - 65f, rect.exactCenterY())
+                                    }
+                                }, 850)
+                            }
+                        }, 900)
+                    }, 1200)
                 }
                 opened
             }
