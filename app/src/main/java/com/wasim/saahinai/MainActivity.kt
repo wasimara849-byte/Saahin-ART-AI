@@ -150,61 +150,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            applySelectedFemaleVoice()
-        }
-    }
-
-    private fun getSelectedLocale(): Locale {
-        val lang = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("app_lang", "hi-IN") ?: "hi-IN"
-        return when (lang) {
-            "en-IN" -> Locale("en", "IN")
-            "ta-IN" -> Locale("ta", "IN")
-            "ur-PK" -> Locale("ur", "PK")
-            else -> Locale("hi", "IN")
-        }
-    }
-
-    private fun applySelectedFemaleVoice() {
-        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "nv_swara") ?: "nv_swara"
-        val loc = getSelectedLocale()
-        tts?.setLanguage(loc)
-
-        val hiaVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hia", true) }
-        val hicVoice = tts?.voices?.firstOrNull { it.name.contains("hi-in-x-hic", true) }
-        val langFemale = tts?.voices?.firstOrNull { it.locale.language == loc.language && it.name.contains("female", true) }
-
-        when (preset) {
-            "nv_swara" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.20f); tts?.setSpeechRate(1.02f) }
-            "nv_neerja" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.26f); tts?.setSpeechRate(0.98f) }
-            "nv_ava" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.12f); tts?.setSpeechRate(0.95f) }
-            "nv_aria" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.22f); tts?.setSpeechRate(1.05f) }
-            "nv_jenny" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.34f); tts?.setSpeechRate(1.00f) }
-            "nv_sonia" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.08f); tts?.setSpeechRate(0.92f) }
-            "nv_uzma" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.28f); tts?.setSpeechRate(0.94f) }
-            "nv_pallavi" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.30f); tts?.setSpeechRate(1.00f) }
-            "nv_emma" -> { (hicVoice ?: langFemale ?: hiaVoice)?.let { tts?.voice = it }; tts?.setPitch(1.38f); tts?.setSpeechRate(1.08f) }
-            "nv_maya" -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.04f); tts?.setSpeechRate(0.88f) }
-            else -> { (hiaVoice ?: langFemale)?.let { tts?.voice = it }; tts?.setPitch(1.20f); tts?.setSpeechRate(1.02f) }
-        }
-    }
-
-    private fun getNeuralVoiceConfig(): Triple<String, String, String> {
-        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "nv_swara") ?: "nv_swara"
-        // Returns Triple(NeuralShortName, Pitch, Rate)
-        return when (preset) {
-            "nv_swara" -> Triple("hi-IN-SwaraNeural", "+2Hz", "+2%")
-            "nv_neerja" -> Triple("en-IN-NeerjaNeural", "+3Hz", "+0%")
-            "nv_ava" -> Triple("en-US-AvaNeural", "+0Hz", "-2%")
-            "nv_aria" -> Triple("en-US-AriaNeural", "+2Hz", "+3%")
-            "nv_jenny" -> Triple("en-US-JennyNeural", "+4Hz", "+0%")
-            "nv_sonia" -> Triple("en-GB-SoniaNeural", "-2Hz", "-3%")
-            "nv_uzma" -> Triple("ur-PK-UzmaNeural", "+2Hz", "-2%")
-            "nv_pallavi" -> Triple("ta-IN-PallaviNeural", "+3Hz", "+0%")
-            "nv_emma" -> Triple("en-US-EmmaNeural", "+5Hz", "+5%")
-            "nv_maya" -> Triple("hi-IN-SwaraNeural", "-4Hz", "-8%")
-            else -> Triple("hi-IN-SwaraNeural", "+2Hz", "+2%")
+            SaahinVoiceEngine.applyVoice(this, tts)
         }
     }
 
@@ -221,47 +167,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .replace(Regex("\\[ACTION:.*?\\]"), "")
             .replace("*", "")
             .trim()
-
-        val (voiceName, pitch, rate) = getNeuralVoiceConfig()
-        thread {
-            try {
-                val encodedText = URLEncoder.encode(clean, "UTF-8")
-                val encodedVoice = URLEncoder.encode(voiceName, "UTF-8")
-                val encodedPitch = URLEncoder.encode(pitch, "UTF-8")
-                val encodedRate = URLEncoder.encode(rate, "UTF-8")
-                val url = URL("https://tts.travisvn.com/api/tts?t=$encodedText&v=$encodedVoice&p=$encodedPitch&r=$encodedRate")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    setRequestProperty("User-Agent", "Mozilla/5.0")
-                    connectTimeout = 8000
-                    readTimeout = 12000
-                }
-                if (conn.responseCode in 200..299) {
-                    val tempMp3 = File(cacheDir, "saahin_neural_fg.mp3")
-                    FileOutputStream(tempMp3).use { out -> conn.inputStream.copyTo(out) }
-                    if (tempMp3.length() > 500) {
-                        runOnUiThread {
-                            try {
-                                mediaPlayer?.release()
-                                mediaPlayer = MediaPlayer().apply {
-                                    setDataSource(tempMp3.absolutePath)
-                                    prepare()
-                                    start()
-                                }
-                            } catch (_: Exception) { fallbackSpeak(clean) }
-                        }
-                        return@thread
-                    }
-                }
-                runOnUiThread { fallbackSpeak(clean) }
-            } catch (_: Exception) {
-                runOnUiThread { fallbackSpeak(clean) }
-            }
-        }
-    }
-
-    private fun fallbackSpeak(clean: String) {
-        applySelectedFemaleVoice()
+        SaahinVoiceEngine.applyVoice(this, tts)
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_tts")
     }
 
@@ -273,7 +179,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun setVoicePreset(preset: String) {
             getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit().putString("voice_preset", preset).apply()
-            runOnUiThread { applySelectedFemaleVoice() }
+            runOnUiThread { SaahinVoiceEngine.applyVoice(this@MainActivity, tts) }
         }
 
         @JavascriptInterface

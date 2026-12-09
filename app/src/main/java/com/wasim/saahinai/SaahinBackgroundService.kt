@@ -129,7 +129,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
         startForegroundNotification()
         tts = TextToSpeech(this, this, "com.google.android.tts")
         setupFloatingCyanBall()
-        scheduleListen(250)
+        // Idle until Air-Wave or Orb tap (Zero Green Dot & Zero Beep)
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
@@ -143,7 +143,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                 lastNearTime = 0L
                 showBall()
                 isActiveConversation = true
-                speak("Ji Aasim, boliye!")
+                initAndStartListening()
             }
         }
     }
@@ -177,7 +177,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                     isSpeakingNow = false
                     handler.post {
                         isActiveConversation = true
-                        scheduleListen(250)
+                        // Idle until Air-Wave or Orb tap (Zero Green Dot & Zero Beep)
                     }
                 }
                 override fun onError(utteranceId: String?) {
@@ -273,7 +273,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
         }
 
         overlayContainer = FrameLayout(this).apply {
-            visibility = View.GONE
+            visibility = View.VISIBLE
             var initX = 0
             var initY = 0
             var touchX = 0f
@@ -306,7 +306,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                             mediaPlayer?.stop()
                             isSpeakingNow = false
                             isActiveConversation = false
-                            visibility = View.GONE
+                            visibility = View.VISIBLE
                         }
                         true
                     }
@@ -347,7 +347,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
     private fun hideBall() {
         handler.post {
             isActiveConversation = false
-            overlayContainer?.visibility = View.GONE
+            overlayContainer?.visibility = View.VISIBLE
         }
     }
 
@@ -377,8 +377,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
                         setSamsungBeepSilent(false)
-                        val waitMs = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1300L else 600L
-                        scheduleListen(waitMs)
+                        isActiveConversation = false
                     }
                     override fun onResults(results: Bundle?) {
                         setSamsungBeepSilent(false)
@@ -386,7 +385,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                         val joined = matches.joinToString(" ").lowercase(Locale.getDefault())
                         val best = matches.firstOrNull() ?: ""
                         if (best.isNotEmpty()) processVoice(best, joined)
-                        else scheduleListen(450)
+                        else isActiveConversation = false
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
                         val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.lowercase(Locale.getDefault()) ?: ""
@@ -441,12 +440,12 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
         val hasWake = wakeWords.any { allAlternativesLower.contains(it) }
 
         if (isVideoOrMusicPlaying && !hasWake) {
-            scheduleListen(550)
+            return
             return
         }
 
         if (!isActiveConversation && !hasWake) {
-            scheduleListen(380)
+            return
             return
         }
 
@@ -725,52 +724,7 @@ ALL 20 PRO CAPABILITIES:
             .replace(Regex("\\[ACTION:.*?\\]"), "")
             .replace("*", "")
             .trim()
-
-        val (voiceName, pitch, rate) = getNeuralVoiceConfig()
-        thread {
-            try {
-                val encodedText = URLEncoder.encode(clean, "UTF-8")
-                val encodedVoice = URLEncoder.encode(voiceName, "UTF-8")
-                val encodedPitch = URLEncoder.encode(pitch, "UTF-8")
-                val encodedRate = URLEncoder.encode(rate, "UTF-8")
-                val url = URL("https://tts.travisvn.com/api/tts?t=$encodedText&v=$encodedVoice&p=$encodedPitch&r=$encodedRate")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    setRequestProperty("User-Agent", "Mozilla/5.0")
-                    connectTimeout = 8000
-                    readTimeout = 12000
-                }
-                if (conn.responseCode in 200..299) {
-                    val tempMp3 = File(cacheDir, "saahin_neural_bg.mp3")
-                    FileOutputStream(tempMp3).use { out -> conn.inputStream.copyTo(out) }
-                    if (tempMp3.length() > 500) {
-                        handler.post {
-                            try {
-                                mediaPlayer?.release()
-                                mediaPlayer = MediaPlayer().apply {
-                                    setDataSource(tempMp3.absolutePath)
-                                    prepare()
-                                    isSpeakingNow = true
-                                    handler.post(rippleRunnable)
-                                    setOnCompletionListener {
-                                        isSpeakingNow = false
-                                        isActiveConversation = true
-                                        scheduleListen(250)
-                                    }
-                                    start()
-                                }
-                            } catch (_: Exception) { fallbackTts(clean) }
-                        }
-                        return@thread
-                    }
-                }
-                fallbackTts(clean)
-            } catch (_: Exception) { fallbackTts(clean) }
-        }
-    }
-
-    private fun fallbackTts(clean: String) {
-        applyVerifiedFemaleVoice()
+        SaahinVoiceEngine.applyVoice(this, tts)
         val params = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "saahin_bg") }
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, params, "saahin_bg")
     }

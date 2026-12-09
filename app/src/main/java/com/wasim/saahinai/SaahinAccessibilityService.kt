@@ -210,10 +210,8 @@ class SaahinAccessibilityService : AccessibilityService() {
                 if (edit != null && param.isNotEmpty()) pasteTextIntoNode(edit, param) else false
             }
             "COMMENT" -> {
-                // Step 1: Try opening Comments section (works for both Shorts & Normal YouTube videos)
                 var opened = clickSocialNode(root, listOf("comments", "comment", "add a comment"), listOf("comment_button", "row_feed_button_comment", "comments_entry_point"))
                 if (!opened) {
-                    // Scroll slightly down on YouTube watch page to reveal Comments bar
                     swipeScreen(down = true)
                 }
                 if (param.isNotEmpty()) {
@@ -224,22 +222,23 @@ class SaahinAccessibilityService : AccessibilityService() {
                             val r3 = getActiveAppRoot() ?: return@postDelayed
                             var edit = findEditableNode(r3)
                             if (edit == null) {
-                                clickSocialNode(r3, listOf("add a comment", "add a public comment"), emptyList())
+                                clickSocialNode(r3, listOf("add a comment", "add a public comment", "comment"), emptyList())
                             }
                             handler.postDelayed({
                                 val r4 = getActiveAppRoot() ?: return@postDelayed
                                 edit = findEditableNode(r4)
                                 if (edit != null) {
                                     pasteTextIntoNode(edit!!, param)
+                                    edit!!.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                                     handler.postDelayed({
                                         val r5 = getActiveAppRoot() ?: return@postDelayed
                                         val sent = clickSocialNode(r5, listOf("send", "post", "comment"), listOf("send_button", "post_button", "send"))
                                         if (!sent) {
                                             val rect = Rect()
                                             edit!!.getBoundsInScreen(rect)
-                                            tapAtCoordinates(dm.widthPixels - 58f, rect.exactCenterY())
+                                            tapAtCoordinates(dm.widthPixels - 52f, rect.exactCenterY())
                                         }
-                                    }, 950)
+                                    }, 900)
                                 }
                             }, 1000)
                         }, 1100)
