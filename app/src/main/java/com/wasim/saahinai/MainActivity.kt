@@ -54,6 +54,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var isSafetyRecordingFg = false
     private var currentSafetyPath = ""
     private var isMicBusy = false
+    private var voicePrintRecorder: MediaRecorder? = null
+    private var isRecordingVoicePrint = false
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraUri: Uri? = null
 
@@ -218,6 +220,43 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     Toast.makeText(this@MainActivity, "Save failed: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun toggleVoicePrintEnrollment(): String {
+            return try {
+                val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+                if (!isRecordingVoicePrint) {
+                    val outFile = File(filesDir, "aasim_voice_print.m4a")
+                    voicePrintRecorder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this@MainActivity) else @Suppress("DEPRECATION") MediaRecorder()).apply {
+                        setAudioSource(MediaRecorder.AudioSource.MIC)
+                        setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                        setAudioSamplingRate(44100)
+                        setAudioEncodingBitRate(128000)
+                        setOutputFile(outFile.absolutePath)
+                        prepare()
+                        start()
+                    }
+                    isRecordingVoicePrint = true
+                    "RECORDING"
+                } else {
+                    voicePrintRecorder?.stop()
+                    voicePrintRecorder?.release()
+                    voicePrintRecorder = null
+                    isRecordingVoicePrint = false
+                    prefs.edit().putBoolean("voice_lock_enrolled", true).apply()
+                    "ENROLLED"
+                }
+            } catch (e: Exception) {
+                isRecordingVoicePrint = false
+                "ERROR: ${e.message}"
+            }
+        }
+
+        @JavascriptInterface
+        fun setVoiceLockEnabled(enabled: Boolean) {
+            getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit().putBoolean("voice_lock_enabled", enabled).apply()
         }
 
         @JavascriptInterface

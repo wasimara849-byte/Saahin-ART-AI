@@ -139,19 +139,19 @@ class SaahinAccessibilityService : AccessibilityService() {
                 handler.postDelayed({ runAutomationStep() }, 600)
             }
             3 -> {
+                val dm = resources.displayMetrics
                 if (clickOrTapFirstVideo(root)) {
                     stage = 0
                     runPostActionsChain()
                     return
                 }
-                if (attempts >= 5) {
-                    val dm = resources.displayMetrics
-                    tapAtCoordinates(dm.widthPixels * 0.5f, dm.heightPixels * 0.35f)
+                if (attempts >= 3) {
+                    tapAtCoordinates(dm.widthPixels * 0.5f, dm.heightPixels * 0.44f)
                     stage = 0
                     runPostActionsChain()
                     return
                 }
-                handler.postDelayed({ runAutomationStep() }, 800)
+                handler.postDelayed({ runAutomationStep() }, 850)
             }
         }
     }
