@@ -49,7 +49,7 @@ class SaahinAccessibilityService : AccessibilityService() {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var count = 0
-        while (queue.isNotEmpty() && count < 75) {
+        while (queue.isNotEmpty() && count < 80) {
             val node = queue.removeFirst()
             if (node.isVisibleToUser) {
                 val t = node.text?.toString()?.trim()
@@ -64,7 +64,7 @@ class SaahinAccessibilityService : AccessibilityService() {
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
         }
-        return sb.toString().take(2000)
+        return sb.toString().take(2200)
     }
 
     private fun pasteTextIntoNode(node: AccessibilityNodeInfo, text: String): Boolean {
@@ -184,6 +184,9 @@ class SaahinAccessibilityService : AccessibilityService() {
         return when (action.uppercase()) {
             "SCROLL_DOWN", "SCROLL" -> swipeScreen(down = true)
             "SCROLL_UP" -> swipeScreen(down = false)
+            "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
+            "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)
+            "SCREENSHOT" -> if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) else false
             "LIKE" -> {
                 val found = clickSocialNode(root, listOf("like", "like this video", "pasand"), listOf("like_button", "row_feed_button_like", "like"))
                 if (!found && pkg.contains("instagram")) {
@@ -207,33 +210,42 @@ class SaahinAccessibilityService : AccessibilityService() {
                 if (edit != null && param.isNotEmpty()) pasteTextIntoNode(edit, param) else false
             }
             "COMMENT" -> {
-                val opened = clickSocialNode(root, listOf("comment", "comments", "add a comment"), listOf("comment_button", "row_feed_button_comment", "comment"))
+                // Step 1: Try opening Comments section (works for both Shorts & Normal YouTube videos)
+                var opened = clickSocialNode(root, listOf("comments", "comment", "add a comment"), listOf("comment_button", "row_feed_button_comment", "comments_entry_point"))
+                if (!opened) {
+                    // Scroll slightly down on YouTube watch page to reveal Comments bar
+                    swipeScreen(down = true)
+                }
                 if (param.isNotEmpty()) {
                     handler.postDelayed({
                         val r2 = getActiveAppRoot() ?: return@postDelayed
-                        var edit = findEditableNode(r2)
-                        if (edit == null) {
-                            clickSocialNode(r2, listOf("add a comment", "add a public comment", "write a comment"), emptyList())
-                        }
+                        clickSocialNode(r2, listOf("comments", "add a comment", "add a public comment", "write a comment"), listOf("comments_entry_point"))
                         handler.postDelayed({
                             val r3 = getActiveAppRoot() ?: return@postDelayed
-                            edit = findEditableNode(r3)
-                            if (edit != null) {
-                                pasteTextIntoNode(edit!!, param)
-                                handler.postDelayed({
-                                    val r4 = getActiveAppRoot() ?: return@postDelayed
-                                    val sent = clickSocialNode(r4, listOf("send", "post", "comment"), listOf("send_button", "post_button", "send"))
-                                    if (!sent) {
-                                        val rect = Rect()
-                                        edit!!.getBoundsInScreen(rect)
-                                        tapAtCoordinates(dm.widthPixels - 60f, rect.exactCenterY())
-                                    }
-                                }, 900)
+                            var edit = findEditableNode(r3)
+                            if (edit == null) {
+                                clickSocialNode(r3, listOf("add a comment", "add a public comment"), emptyList())
                             }
-                        }, 1000)
-                    }, 1300)
+                            handler.postDelayed({
+                                val r4 = getActiveAppRoot() ?: return@postDelayed
+                                edit = findEditableNode(r4)
+                                if (edit != null) {
+                                    pasteTextIntoNode(edit!!, param)
+                                    handler.postDelayed({
+                                        val r5 = getActiveAppRoot() ?: return@postDelayed
+                                        val sent = clickSocialNode(r5, listOf("send", "post", "comment"), listOf("send_button", "post_button", "send"))
+                                        if (!sent) {
+                                            val rect = Rect()
+                                            edit!!.getBoundsInScreen(rect)
+                                            tapAtCoordinates(dm.widthPixels - 58f, rect.exactCenterY())
+                                        }
+                                    }, 950)
+                                }
+                            }, 1000)
+                        }, 1100)
+                    }, 1200)
                 }
-                opened
+                true
             }
             "PLAY_HINT" -> playVideoByHint(root, param)
             else -> clickByText(param.ifEmpty { action })
@@ -266,8 +278,8 @@ class SaahinAccessibilityService : AccessibilityService() {
     private fun swipeScreen(down: Boolean): Boolean {
         val dm = resources.displayMetrics
         val x = dm.widthPixels * 0.5f
-        val startY = if (down) dm.heightPixels * 0.76f else dm.heightPixels * 0.28f
-        val endY = if (down) dm.heightPixels * 0.24f else dm.heightPixels * 0.78f
+        val startY = if (down) dm.heightPixels * 0.74f else dm.heightPixels * 0.28f
+        val endY = if (down) dm.heightPixels * 0.26f else dm.heightPixels * 0.78f
         val path = Path().apply {
             moveTo(x, startY)
             lineTo(x, endY)

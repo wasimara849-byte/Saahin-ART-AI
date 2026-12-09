@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v1.2.0</title>
+<title>Saahin AI v1.3.0</title>
 <style>
   :root {
     --bg-main: #070b14;
@@ -128,7 +128,7 @@
       </svg>
     </div>
     <div class="title-wrap">
-      <h1>Saahin AI <span class="ver-tag">v1.2.0</span></h1>
+      <h1>Saahin AI <span class="ver-tag">v1.3.0</span></h1>
       <div class="status-badge"><span class="status-dot"></span><span id="statusText">Online • Image Studio, Voice &amp; Screen AI</span></div>
     </div>
   </div>
@@ -253,13 +253,16 @@
     <label>4. Select AI Female Voice (Aria Expressive Default)</label>
     <div class="voice-row">
       <select id="voicePresetSelect" onchange="onVoicePresetChange(this.value)">
-        <option value="aria_expressive">1. Aria Expressive (Default Clear Female)</option>
-        <option value="saahin_natural">2. Saahin Natural (Warm Female)</option>
-        <option value="mehnaz_soft">3. Mehnaz Soft (Melodic Female)</option>
-        <option value="kavya_sweet">4. Kavya Sweet (High Pitch Female)</option>
-        <option value="zoya_calm">5. Zoya Calm (Deep Smooth Female)</option>
-        <option value="noor_bella">6. Noor / Bella (ElevenLabs Soft Female)</option>
-        <option value="custom_eleven">7. Custom Cloned Voice ID</option>
+        <option value="el_aria">1. Aria Expressive (Deep Emotional Female)</option>
+        <option value="el_rachel">2. Rachel Warm (Caring &amp; Natural Female)</option>
+        <option value="el_bella">3. Bella Soft (Sweet Emotional Female)</option>
+        <option value="el_charlotte">4. Charlotte Velvet (Rich Expressive Female)</option>
+        <option value="el_sarah">5. Sarah Clear (Confident &amp; Warm Female)</option>
+        <option value="el_alice">6. Alice Melodic (Gentle Emotional Female)</option>
+        <option value="el_jessica">7. Jessica Playful (Lively &amp; Expressive Female)</option>
+        <option value="el_lily">8. Lily Storyteller (Soft Dramatic Female)</option>
+        <option value="el_matilda">9. Matilda Energetic (Cheerful Friendly Female)</option>
+        <option value="el_serena">10. Serena Calm (Peaceful Soothing Female)</option>
       </select>
       <button type="button" class="test-voice-btn" onclick="testSelectedVoice()">
         <svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Test
@@ -394,7 +397,7 @@ function syncAllToAndroid() {
       localStorage.getItem('saahin_allowed_apps') || '{}',
       (localStorage.getItem('saahin_eleven_key') || '').trim(),
       (localStorage.getItem('saahin_eleven_voice_id') || 'PStJ2DzQnh8zxG5PDf1s').trim(),
-      localStorage.getItem('saahin_voice_preset') || 'aria_expressive',
+      localStorage.getItem('saahin_voice_preset') || 'el_aria',
       localStorage.getItem('saahin_app_lang') || 'hi-IN'
     );
   }
@@ -451,7 +454,7 @@ function openSettingsModal() {
   document.getElementById('userInfoInput').value = localStorage.getItem('saahin_user_info') || '';
   document.getElementById('elevenKeyInput').value = localStorage.getItem('saahin_eleven_key') || '';
   document.getElementById('elevenVoiceIdInput').value = localStorage.getItem('saahin_eleven_voice_id') || 'PStJ2DzQnh8zxG5PDf1s';
-  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'aria_expressive';
+  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'el_aria';
   document.getElementById('appLangSelect').value = localStorage.getItem('saahin_app_lang') || 'hi-IN';
   document.getElementById('settingsModal').classList.add('open');
 }

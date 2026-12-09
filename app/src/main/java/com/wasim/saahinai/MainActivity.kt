@@ -210,16 +210,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun getActiveElevenVoiceId(): String {
         val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "aria_expressive") ?: "aria_expressive"
-        val customId = prefs.getString("eleven_voice_id", "PStJ2DzQnh8zxG5PDf1s")?.trim() ?: "PStJ2DzQnh8zxG5PDf1s"
+        val preset = prefs.getString("voice_preset", "el_aria") ?: "el_aria"
         return when (preset) {
-            "aria_expressive" -> "EXAVITQu4vr4xnSDxMaL"
-            "saahin_natural" -> "PStJ2DzQnh8zxG5PDf1s"
-            "mehnaz_soft" -> "9BWtsMINqrJLrRacOk9x"
-            "kavya_sweet" -> "21m00Tcm4TlvDq8ikWAM"
-            "zoya_calm" -> "Xb7hH8MSUJpSbSDYk0k2"
-            "noor_bella" -> "hpp4J3VqNfWAUOO0d1Us"
-            else -> if (customId.isNotEmpty()) customId else "EXAVITQu4vr4xnSDxMaL"
+            "el_aria" -> "9BWtsMINqrJLrRacOk9x"
+            "el_rachel" -> "21m00Tcm4TlvDq8ikWAM"
+            "el_bella" -> "hpp4J3VqNfWAUOO0d1Us"
+            "el_charlotte" -> "XB0fDUnXU5powFXDhCwa"
+            "el_sarah" -> "EXAVITQu4vr4xnSDxMaL"
+            "el_alice" -> "Xb7hH8MSUJpSbSDYk0k2"
+            "el_jessica" -> "cgSgspJ2msm6clMCkdW9"
+            "el_lily" -> "pFZP5JQG7iQjIQuC4Bku"
+            "el_matilda" -> "XrExE9yKIg1WjnnlVkGX"
+            "el_serena" -> "pMsXgVXv3BLzUgSXRplE"
+            else -> "9BWtsMINqrJLrRacOk9x"
         }
     }
 
@@ -255,7 +258,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     val body = JSONObject().apply {
                         put("text", clean)
                         put("model_id", "eleven_multilingual_v2")
-                        put("voice_settings", JSONObject().put("stability", 0.45).put("similarity_boost", 0.85))
+                        put("voice_settings", JSONObject().put("stability", 0.35).put("similarity_boost", 0.85).put("style", 0.65).put("use_speaker_boost", true))
                     }
                     OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
 
@@ -307,7 +310,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun testCurrentVoice() {
             runOnUiThread {
-                speakText("Namaste! Meri aawaz ab set ho gayi hai. Bataiye main aapki kya madad karun?")
+                speakText("Assalam-o-Alaikum Aasim! Meri nayi emotional voice ab set ho gayi hai. Bataiye aaj main aapki kya madad karun?")
             }
         }
 

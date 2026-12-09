@@ -38,11 +38,15 @@ class SaahinDeviceAdminReceiver : DeviceAdminReceiver() {
 
         if (failedCount >= 3) {
             try {
+                // Capture both Front & Back camera photos silently
+                val camIntent = Intent(context.applicationContext, IntruderCameraActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.applicationContext.startActivity(camIntent)
+
                 val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                val maxAlarm = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-                val maxMusic = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                am.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarm, 0)
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, maxMusic, 0)
+                am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
 
                 if (activeRingtone?.isPlaying != true) {
                     val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
@@ -63,7 +67,7 @@ class SaahinDeviceAdminReceiver : DeviceAdminReceiver() {
                         alertTts?.setLanguage(Locale("hi", "IN"))
                         alertTts?.setPitch(1.2f)
                         alertTts?.speak(
-                            "Savdhaan! Teen baar galat password dala gaya hai. Phone unlock karke alarm band karein.",
+                            "Savdhaan! Teen baar galat password dala gaya hai. Aage aur peechhe ke camera se photo capture ho gayi hai.",
                             TextToSpeech.QUEUE_FLUSH,
                             null,
                             "theft_alert"
@@ -71,7 +75,7 @@ class SaahinDeviceAdminReceiver : DeviceAdminReceiver() {
                     }
                 }
             } catch (_: Exception) {}
-            Toast.makeText(context, "ANTI-THEFT ALERT: 3 Wrong Password Attempts!", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "ANTI-THEFT: Front & Back Photo Saved in Gallery > Saahin_Intruder!", Toast.LENGTH_LONG).show()
         }
     }
 
