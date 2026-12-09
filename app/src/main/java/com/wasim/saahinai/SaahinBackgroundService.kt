@@ -15,6 +15,8 @@ import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.os.Environment
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -62,6 +64,8 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
     private var speechRecognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var mediaPlayer: MediaPlayer? = null
+    private var safetyRecorder: MediaRecorder? = null
+    private var isSafetyRecording = false
     private val handler = Handler(Looper.getMainLooper())
     private var isActiveConversation = false
     private var isSpeakingNow = false
@@ -110,6 +114,42 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this, "com.google.android.tts")
         setupFloatingCyanBall()
         scheduleListen(200)
+    }
+
+
+    private fun startSafetyRecording() {
+        if (isSafetyRecording) return
+        try {
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Saahin_Safety_Recordings")
+            if (!dir.exists()) dir.mkdirs()
+            val outFile = File(dir, "Safety_${System.currentTimeMillis()}.m4a")
+            safetyRecorder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()).apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioSamplingRate(44100)
+                setAudioEncodingBitRate(128000)
+                setOutputFile(outFile.absolutePath)
+                prepare()
+                start()
+            }
+            isSafetyRecording = true
+        } catch (_: Exception) {
+            isSafetyRecording = false
+        }
+    }
+
+    private fun stopSafetyRecording() {
+        try {
+            if (isSafetyRecording) {
+                safetyRecorder?.stop()
+                safetyRecorder?.release()
+                safetyRecorder = null
+                isSafetyRecording = false
+            }
+        } catch (_: Exception) {
+            isSafetyRecording = false
+        }
     }
 
     private fun startForegroundNotification() {
@@ -380,7 +420,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1500L)
+                    
                 }
                 speechRecognizer?.startListening(intent)
             } catch (_: Exception) {
@@ -456,6 +496,16 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener {
         }
         if (c.contains("notification") && (c.contains("padho") || c.contains("read") || c.contains("kiska"))) {
             speak(SaahinNotificationListener.lastNotificationSummary)
+            return true
+        }
+        if (c.contains("safety recording on") || c.contains("self defence recording") || c.contains("start safety recording") || c.contains("recording shuru")) {
+            startSafetyRecording()
+            speak("Self defence audio recording shuru ho gayi hai aur Downloads folder mein save hogi.")
+            return true
+        }
+        if (c.contains("safety recording off") || c.contains("stop safety recording") || c.contains("recording band")) {
+            stopSafetyRecording()
+            speak("Self defence recording save karke band kar di gayi hai.")
             return true
         }
         if (c.contains("study mode")) {
@@ -653,7 +703,8 @@ SPECIAL CAPABILITIES:
                         FileOutputStream(tempMp3).use { out -> conn.inputStream.copyTo(out) }
                         handler.post {
                             try {
-                                mediaPlayer?.release()
+                                stopSafetyRecording()
+        mediaPlayer?.release()
                                 mediaPlayer = MediaPlayer().apply {
                                     setDataSource(tempMp3.absolutePath)
                                     prepare()
@@ -688,6 +739,7 @@ SPECIAL CAPABILITIES:
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         setSamsungBeepSilent(false)
         tts?.shutdown()
+        stopSafetyRecording()
         mediaPlayer?.release()
         speechRecognizer?.destroy()
         overlayContainer?.let { windowManager?.removeView(it) }

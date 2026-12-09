@@ -53,6 +53,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var mediaPlayer: MediaPlayer? = null
     private var mediaRecorder: MediaRecorder? = null
     private var isRecordingSample = false
+    private var safetyRecorderFg: MediaRecorder? = null
+    private var isSafetyRecordingFg = false
     private var isMicBusy = false
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
 
@@ -524,10 +526,42 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
+        fun toggleSafetyRecorder(): String {
+            return try {
+                if (!isSafetyRecordingFg) {
+                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Saahin_Safety_Recordings")
+                    if (!dir.exists()) dir.mkdirs()
+                    val outFile = File(dir, "Safety_${System.currentTimeMillis()}.m4a")
+                    safetyRecorderFg = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this@MainActivity) else @Suppress("DEPRECATION") MediaRecorder()).apply {
+                        setAudioSource(MediaRecorder.AudioSource.MIC)
+                        setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                        setAudioSamplingRate(44100)
+                        setAudioEncodingBitRate(128000)
+                        setOutputFile(outFile.absolutePath)
+                        prepare()
+                        start()
+                    }
+                    isSafetyRecordingFg = true
+                    "STARTED"
+                } else {
+                    safetyRecorderFg?.stop()
+                    safetyRecorderFg?.release()
+                    safetyRecorderFg = null
+                    isSafetyRecordingFg = false
+                    "STOPPED"
+                }
+            } catch (e: Exception) {
+                isSafetyRecordingFg = false
+                "ERROR: ${e.message}"
+            }
+        }
+
+        @JavascriptInterface
         fun openAntiTheftAdmin() {
             val comp = ComponentName(this@MainActivity, SaahinDeviceAdminReceiver::class.java)
             val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-                putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, comp)
+                putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, comp as android.os.Parcelable)
                 putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "3 galat password attempts par Anti-Theft Siren bajane ke liye isse Activate karein.")
             }
             startActivity(intent)

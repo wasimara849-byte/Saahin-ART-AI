@@ -292,6 +292,10 @@
     <svg class="ico" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
     3. Enable Smart Notification Reader
   </button>
+    <button class="drawer-btn" id="safetyRecBtn" onclick="toggleSafetyRecUI()">
+    <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+    <span id="safetyRecLabel">4. Self-Defence Audio Recorder (OFF)</span>
+  </button>
   <button class="save-primary" onclick="saveSettings()">Save &amp; Sync All Settings</button>
 </div>
 
@@ -466,6 +470,23 @@ function recordVoiceSample() {
   }
 }
 
+function toggleSafetyRecUI() {
+  if (!window.AndroidBridge || !AndroidBridge.toggleSafetyRecorder) return;
+  const res = AndroidBridge.toggleSafetyRecorder();
+  const lbl = document.getElementById('safetyRecLabel');
+  const btn = document.getElementById('safetyRecBtn');
+  if (res === 'STARTED') {
+    lbl.textContent = '4. Self-Defence Audio Recorder (RECORDING...)';
+    btn.style.borderColor = '#f43f5e';
+    btn.style.color = '#f43f5e';
+  } else if (res === 'STOPPED') {
+    lbl.textContent = '4. Self-Defence Audio Recorder (Saved in Downloads)';
+    btn.style.borderColor = '#10b981';
+    btn.style.color = '#10b981';
+  } else {
+    alert(res);
+  }
+}
 function saveSettings() {
   localStorage.setItem('saahin_api_key', document.getElementById('apiKeyInput').value.trim());
   localStorage.setItem('saahin_user_info', document.getElementById('userInfoInput').value.trim());
