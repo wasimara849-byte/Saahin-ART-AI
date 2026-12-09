@@ -5,28 +5,47 @@ import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.UserHandle
 import android.widget.Toast
 
 class SaahinDeviceAdminReceiver : DeviceAdminReceiver() {
 
+    companion object {
+        var activeRingtone: Ringtone? = null
+
+        fun stopAlarm() {
+            try {
+                activeRingtone?.stop()
+                activeRingtone = null
+            } catch (_: Exception) {}
+        }
+    }
+
     override fun onPasswordFailed(context: Context, intent: Intent, user: UserHandle) {
         super.onPasswordFailed(context, intent, user)
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         val failedCount = dpm.currentFailedPasswordAttempts
 
-        // Trigger alert ONLY when failed attempts reach 3 or more
         if (failedCount >= 3) {
             try {
                 val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
                 am.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, 0)
-                val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                val ringtone = RingtoneManager.getRingtone(context, alarmUri)
-                ringtone?.play()
+                if (activeRingtone?.isPlaying != true) {
+                    val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    activeRingtone = RingtoneManager.getRingtone(context, alarmUri)
+                    activeRingtone?.play()
+                }
             } catch (_: Exception) {}
-            Toast.makeText(context, "ALERT: 3 Galat Password Attempts! Saahin Anti-Theft Active!", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "ALERT: 3 Galat Password! Unlock karke alarm band karein.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    override fun onPasswordSucceeded(context: Context, intent: Intent, user: UserHandle) {
+        super.onPasswordSucceeded(context, intent, user)
+        // Sahi password/PIN dalte hi alarm turant off ho jayega
+        stopAlarm()
     }
 }
