@@ -5,9 +5,6 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,19 +18,16 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Compatible Gradle 8.7
+      - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
       - name: Build Debug APK
-        run: |
-          gradle assembleDebug --no-daemon --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Saahin-AI-v1.6.0.apk"
+        run: gradle assembleDebug --no-daemon
 
-      - name: Publish Direct APK to GitHub Releases
-        uses: softprops/action-gh-release@v2
+      - name: Upload Saahin-AI APK
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: v1.6.0-apk
-          name: Saahin AI v1.6.0 (Direct APK)
-          files: Saahin-AI-v1.6.0.apk
+          name: Saahin-AI-v1.6.0-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
