@@ -234,7 +234,7 @@ object SaahinVoiceEngine {
 
         val prefs = context.getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
         val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
-        val preset = prefs.getString("voice_preset", "el_alice") ?: "el_alice"
+        val preset = prefs.getString("voice_preset", "el_jessica") ?: "el_jessica"
         val voiceId = resolveVoiceId(preset)
 
         if (elKey.isEmpty()) {

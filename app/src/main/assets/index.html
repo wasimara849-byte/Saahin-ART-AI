@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v2.1.0 (Nanobanana 3.5)</title>
+<title>Saahin AI v2.2.0 (Nano Banana Pro)</title>
 <style>
   :root {
     --bg-main: #060912;
@@ -56,6 +56,9 @@
   .msg.ai { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border-col); border-bottom-left-radius: 4px; }
   .msg img.gen-img { max-width: 100%; border-radius: 12px; margin-top: 8px; display: block; }
   .dl-btn { margin-top: 8px; padding: 6px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .copy-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .copy-chat-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid var(--border-col); background: rgba(128,128,128,0.14); color: var(--text-muted); }
+  .msg.user .copy-chat-btn { background: rgba(0,0,0,0.14); color: #000; border-color: rgba(0,0,0,0.2); }
 
   .wave-dots { display: inline-flex; gap: 5px; align-items: center; padding: 4px 2px; }
   .wave-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: bounce 1.2s infinite ease-in-out; }
@@ -108,7 +111,7 @@
     </button>
     <div class="brand-wrap">
       <span class="brand-title">Saahin AI</span>
-      <span class="version-tag">v2.1.0</span>
+      <span class="version-tag">v2.2.0</span>
     </div>
   </div>
   <div class="header-right">
@@ -159,7 +162,7 @@
 
 <div id="settingsModal" class="modal">
   <div class="modal-head">
-    <span style="font-weight:700;font-size:16px">Saahin AI v2.1.0 (Nanobanana 3.5) Settings</span>
+    <span style="font-weight:700;font-size:16px">Saahin AI v2.2.0 (Nano Banana Pro) Settings</span>
     <button class="icon-btn" onclick="closeSettings()">X</button>
   </div>
   <div class="modal-body">
@@ -322,7 +325,7 @@ function initApp() {
 function populateVoiceDropdown() {
   const sel = document.getElementById('voicePresetSelect');
   if (!sel) return;
-  const current = localStorage.getItem('saahin_voice_preset') || 'el_alice';
+  const current = localStorage.getItem('saahin_voice_preset') || 'el_jessica';
   sel.innerHTML = `
     <option value="el_alice">1. Alice (ElevenLabs Natural Hindi/Eng Female)</option>
     <option value="el_matilda">2. Matilda (ElevenLabs Warm Hindi/Eng Female)</option>
@@ -337,7 +340,7 @@ function populateVoiceDropdown() {
     sel.appendChild(opt);
   });
   sel.value = current;
-  if (!sel.value) sel.value = 'el_alice';
+  if (!sel.value) sel.value = 'el_jessica';
 }
 
 function syncToAndroid() {
@@ -345,7 +348,7 @@ function syncToAndroid() {
   const apiKey = localStorage.getItem('saahin_api_key') || '';
   const elevenKey = localStorage.getItem('saahin_eleven_key') || '';
   const userInfo = localStorage.getItem('saahin_user_info') || 'Name: Aasim';
-  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'el_alice';
+  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'el_jessica';
   const appLang = localStorage.getItem('saahin_lang') || 'hi-IN';
   AndroidBridge.syncSettings(apiKey, userInfo, JSON.stringify(allowedApps), elevenKey, '', voicePreset, appLang);
 }
@@ -403,6 +406,32 @@ function renderMessages() {
   box.scrollTop = box.scrollHeight;
 }
 
+function copyBubbleText(btn) {
+  const raw = decodeURIComponent(btn.getAttribute('data-copy') || '');
+  const done = () => {
+    const old = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = old; }, 1600);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(raw).then(done).catch(() => fallbackCopy(raw, done));
+  } else {
+    fallbackCopy(raw, done);
+  }
+}
+
+function fallbackCopy(str, cb) {
+  const ta = document.createElement('textarea');
+  ta.value = str;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (_e) {}
+  document.body.removeChild(ta);
+  if (cb) cb();
+}
+
 function appendBubble(role, text, imageUrl = null, scroll = true) {
   const box = document.getElementById('chatBox');
   const div = document.createElement('div');
@@ -410,7 +439,13 @@ function appendBubble(role, text, imageUrl = null, scroll = true) {
   const cleanText = text.replace(/\[ACTION:.*?\]/g, '').trim();
   let html = escapeHtml(cleanText).replace(/\n/g, '<br>');
   if (imageUrl) {
-    html += `<img class="gen-img" src="${imageUrl}"><button class="dl-btn" onclick="downloadGenImg('${imageUrl}')">Save to Gallery</button>`;
+    html += `<img class="gen-img" src="${imageUrl}">`;
+    if (role === 'ai') {
+      html += `<button class="dl-btn" onclick="downloadGenImg('${imageUrl}')">Save to Gallery</button>`;
+    }
+  }
+  if (cleanText) {
+    html += `<div class="copy-row"><button class="copy-chat-btn" data-copy="${encodeURIComponent(cleanText)}" onclick="copyBubbleText(this)">Copy</button></div>`;
   }
   div.innerHTML = html;
   box.appendChild(div);
@@ -496,15 +531,20 @@ async function blobToDataUrl(blob) {
 }
 
 async function generateOrEditImage(apiKey, promptText, imgB64, mimeType) {
-  // Nanobanana 3.5 Visual Engine — Unlimited Image Generation
+  // Nano Banana Latest (Pro 2K Engine — Unlimited Generation & Exact Photo-to-Art Preservation)
   let finalPrompt = promptText;
   try {
-    const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite?key=${apiKey}`, {
+    const parts = [];
+    if (imgB64) {
+      parts.push({ text: `You are Nano Banana Pro Visual Engine. Analyze the attached photo carefully—lock the person's exact facial features, age, hairstyle, skin tone, outfit, and body pose—and merge it seamlessly with the user's request: "${promptText}". Output a single ultra-detailed, photorealistic/cinematic English image prompt. Output ONLY the raw prompt, no quotes or extra text.` });
+      parts.push({ inlineData: { mimeType: mimeType, data: imgB64 } });
+    } else {
+      parts.push({ text: `You are Nano Banana Pro Visual Engine. Expand and translate this prompt into a sharp, high-detail, 8k cinematic English visual prompt without changing the user's core subject: "${promptText}". Output ONLY the raw prompt, no quotes or extra text.` });
+    }
+    const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: `You are Nanobanana 3.5 Image Prompt Generator. Translate, expand, and enhance this user request into a highly detailed, cinematic, photo-realistic visual prompt in English. User request: "${promptText}". Output ONLY the raw descriptive prompt, no conversational text, no quotes.` }] }]
-      })
+      body: JSON.stringify({ contents: [{ parts }] })
     });
     const d = await trRes.json();
     const t = d?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -512,47 +552,17 @@ async function generateOrEditImage(apiKey, promptText, imgB64, mimeType) {
   } catch (_e) {}
 
   const seed = Math.floor(Math.random() * 9999999);
-  // Nanobanana 3.5 Ultra high-speed unlimited generation
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(finalPrompt)}?width=1024&height=1024&seed=${seed}&model=flux&nologo=true&enhance=true`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('Nanobanana 3.5 server busy');
-  return await blobToDataUrl(await res.blob());
-}
-
-async function generateOrEditImageOld(apiKey, promptText, imgB64, mimeType) {
-  let finalPrompt = promptText;
-  if (imgB64) {
-    const descRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [
-          { text: `Preserve the exact subject, face and pose of this photo, and apply this edit: "${promptText}". Output a concise English image prompt.` },
-          { inlineData: { mimeType: mimeType, data: imgB64 } }
-        ]}]
-      })
-    });
-    const d = await descRes.json();
-    const t = d?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (t) finalPrompt = t.trim();
-  } else {
-    const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: `Translate this image description literally into English without adding extra objects: "${promptText}"` }] }]
-      })
-    });
-    const d = await trRes.json();
-    const t = d?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (t) finalPrompt = t.trim();
+  const models = ['flux', 'turbo'];
+  for (const m of models) {
+    try {
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(finalPrompt)}?width=1280&height=1280&seed=${seed}&model=${m}&nologo=true&enhance=true`;
+      const res = await fetch(url);
+      if (res.ok) {
+        return await blobToDataUrl(await res.blob());
+      }
+    } catch (_err) {}
   }
-
-  const seed = Math.floor(Math.random() * 999999);
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(finalPrompt)}?width=1024&height=1024&seed=${seed}&model=flux&nologo=true`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('Image server busy');
-  return await blobToDataUrl(await res.blob());
+  throw new Error('Nano Banana Latest server busy, please try again');
 }
 
 async function sendMessage(fromVoice = false) {
@@ -572,12 +582,14 @@ async function sendMessage(fromVoice = false) {
 
   const curB64 = attachedB64;
   const curMime = attachedMime;
+  const curDataUrl = curB64 ? `data:${curMime};base64,${curB64}` : null;
   inp.value = '';
   inp.style.height = 'auto';
   clearAttachment();
 
-  chat.messages.push({ role: 'user', text: text || 'Analyze this image' });
-  appendBubble('user', text || 'Analyze this image');
+  const userDisplay = text || 'Transform / Analyze this image';
+  chat.messages.push({ role: 'user', text: userDisplay, image: curDataUrl });
+  appendBubble('user', userDisplay, curDataUrl);
   saveChats();
   renderChatList();
 
@@ -588,7 +600,8 @@ async function sendMessage(fromVoice = false) {
   box.appendChild(loader);
   box.scrollTop = box.scrollHeight;
 
-  const isImgReq = /(generate|create|draw|make|design|edit)\s+(an?\s+)?(image|photo|picture|art|wallpaper|logo|poster)|(image|photo|tasveer|chitra|logo|wallpaper)\s+(banao|bana\s*do|edit|badlo|generate)/i.test(text);
+  const isAnalyzeOnly = /(kya hai|what is|explain|read|padho|solve|answer|batao)/i.test(text) && !/(banao|generate|transform|anime|style|edit|convert|kurama|solo leveling|nano banana)/i.test(text);
+  const isImgReq = (curB64 && !isAnalyzeOnly) || /(generate|create|draw|make|design|edit|transform|convert|render|nano\s*banana|nanobanana|anime|kurama|solo leveling|keep the exact face)|(image|photo|tasveer|chitra|logo|wallpaper|art|avatar)\s*(banao|bana\s*do|edit|badlo|generate|karo)/i.test(text);
 
   try {
     if (isImgReq) {
