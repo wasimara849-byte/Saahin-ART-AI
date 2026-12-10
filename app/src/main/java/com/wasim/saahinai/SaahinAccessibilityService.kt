@@ -202,4 +202,49 @@ class SaahinAccessibilityService : AccessibilityService() {
         }
     }
 
+
+    fun startAutomation(
+        action: String = "",
+        query: String = "",
+        skipSearchStep: Boolean = false,
+        postActions: List<String> = emptyList()
+    ) {
+        val target = query.ifBlank { action }
+        if (target.isNotBlank()) tapNodeByText(target)
+    }
+
+    fun startAutomation(
+        action: String,
+        query: String,
+        commentText: String,
+        skipSearchStep: Boolean = false,
+        postActions: List<String> = emptyList()
+    ) {
+        val target = query.ifBlank { commentText.ifBlank { action } }
+        if (target.isNotBlank()) tapNodeByText(target)
+    }
+
+    fun startAutomation(
+        appPackage: String,
+        action: String,
+        query: String,
+        commentText: String,
+        skipSearchStep: Boolean = false,
+        postActions: List<String> = emptyList()
+    ) {
+        val target = query.ifBlank { commentText.ifBlank { action } }
+        if (target.isNotBlank()) tapNodeByText(target)
+    }
+
+    fun startAutomation(
+        appPackage: String,
+        action: String,
+        query: String,
+        skipSearchStep: Boolean = false,
+        postActions: List<String> = emptyList()
+    ) {
+        val target = query.ifBlank { action }
+        if (target.isNotBlank()) tapNodeByText(target)
+    }
+
 }
