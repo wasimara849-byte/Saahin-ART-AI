@@ -1,0 +1,498 @@
+import os
+
+def write_file(path, content):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+# 1. Update build.gradle & workflow to v1.7.0
+with open("app/build.gradle", "r", encoding="utf-8") as f:
+    gradle = f.read()
+gradle = gradle.replace("versionCode 17", "versionCode 18").replace('versionName "1.6.0"', 'versionName "1.7.0"')
+write_file("app/build.gradle", gradle)
+
+wf_path = ".github/workflows/build_apk.yml"
+if os.path.exists(wf_path):
+    with open(wf_path, "r", encoding="utf-8") as f:
+        wf = f.read()
+    wf = wf.replace("v1.6.0", "v1.7.0")
+    write_file(wf_path, wf)
+
+# 2. Ensure AndroidManifest.xml has foregroundServiceType="microphone" and proper permissions
+with open("app/src/main/AndroidManifest.xml", "r", encoding="utf-8") as f:
+    man = f.read()
+
+if "FOREGROUND_SERVICE_MICROPHONE" not in man:
+    man = man.replace(
+        '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+        '<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />'
+    )
+
+man = man.replace(
+    'android:name=".SaahinBackgroundService"',
+    'android:name=".SaahinBackgroundService"\n            android:foregroundServiceType="microphone"'
+)
+write_file("app/src/main/AndroidManifest.xml", man)
+
+# 3. Fix SaahinBackgroundService.kt (Real gemini-2.5-flash + Android 14+ Foreground Type + Non-blocking Wake & Cyan Orb)
+bg_kt = r'''package com.wasim.saahinai
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.core.app.NotificationCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Locale
+import kotlin.concurrent.thread
+import kotlin.math.abs
+import kotlin.random.Random
+
+class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEventListener {
+
+    companion object {
+        var isPausedByForeground = false
+    }
+
+    private var windowManager: WindowManager? = null
+    private var overlayContainer: FrameLayout? = null
+    private var overlayParams: WindowManager.LayoutParams? = null
+    private var rippleRing: View? = null
+    private var coreBall: View? = null
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var isSpeakingNow = false
+    private var isListeningNow = false
+    private var sensorManager: SensorManager? = null
+    private var proximitySensor: Sensor? = null
+    private var lastNearTime = 0L
+
+    private val rippleRunnable = object : Runnable {
+        override fun run() {
+            if ((isSpeakingNow || isListeningNow) && rippleRing != null && coreBall != null) {
+                val scale = 1.18f + Random.nextFloat() * 0.50f
+                rippleRing?.animate()?.scaleX(scale)?.scaleY(scale)?.alpha(0.35f)?.setDuration(110)?.start()
+                coreBall?.animate()?.scaleX(1.08f)?.scaleY(1.08f)?.setDuration(110)?.start()
+                handler.postDelayed(this, 120)
+            } else {
+                rippleRing?.animate()?.scaleX(1f)?.scaleY(1f)?.alpha(0.65f)?.setDuration(200)?.start()
+                coreBall?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(200)?.start()
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        proximitySensor = sensorManager?.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+        proximitySensor?.let {
+            sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+        }
+        startForegroundNotification()
+        tts = TextToSpeech(this, this, "com.google.android.tts")
+        setupFloatingCyanBall()
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event?.sensor?.type == Sensor.TYPE_PROXIMITY) {
+            val dist = event.values[0]
+            val maxRange = proximitySensor?.maximumRange ?: 5f
+            if (dist < maxRange && dist < 3f) {
+                lastNearTime = System.currentTimeMillis()
+            } else if (System.currentTimeMillis() - lastNearTime in 80..900) {
+                lastNearTime = 0L
+                startListeningOnce(directCommandMode = true)
+            }
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+    private fun startForegroundNotification() {
+        val channelId = "saahin_wake_channel"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(channelId, "Saahin Floating Assistant", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        }
+        val notification: Notification = NotificationCompat.Builder(this, channelId)
+            .setContentTitle("Saahin AI Orb Active")
+            .setContentText("Tap cyan ball or wave hand over sensor to talk")
+            .setSmallIcon(R.drawable.ic_saahin_logo)
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(1001, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else {
+            startForeground(1001, notification)
+        }
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            SaahinVoiceEngine.applyVoice(this, tts)
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    isSpeakingNow = true
+                    handler.post(rippleRunnable)
+                }
+                override fun onDone(utteranceId: String?) { isSpeakingNow = false }
+                override fun onError(utteranceId: String?) { isSpeakingNow = false }
+            })
+        }
+    }
+
+    private fun setupFloatingCyanBall() {
+        if (!Settings.canDrawOverlays(this)) return
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
+        val sizePx = (74 * resources.displayMetrics.density).toInt()
+        val corePx = (48 * resources.displayMetrics.density).toInt()
+
+        val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        else WindowManager.LayoutParams.TYPE_PHONE
+
+        overlayParams = WindowManager.LayoutParams(
+            sizePx, sizePx, layoutFlag,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = resources.displayMetrics.widthPixels - sizePx - 14
+            y = resources.displayMetrics.heightPixels / 2
+        }
+
+        overlayContainer = FrameLayout(this).apply {
+            visibility = View.VISIBLE
+            var initX = 0
+            var initY = 0
+            var touchX = 0f
+            var touchY = 0f
+            var moved = false
+
+            setOnTouchListener { _, event ->
+                val p = overlayParams ?: return@setOnTouchListener false
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        initX = p.x; initY = p.y
+                        touchX = event.rawX; touchY = event.rawY
+                        moved = false
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (event.rawX - touchX).toInt()
+                        val dy = (event.rawY - touchY).toInt()
+                        if (abs(dx) > 10 || abs(dy) > 10) moved = true
+                        p.x = initX + dx; p.y = initY + dy
+                        windowManager?.updateViewLayout(this, p)
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!moved) {
+                            if (isSpeakingNow) {
+                                tts?.stop()
+                                isSpeakingNow = false
+                            } else {
+                                startListeningOnce(directCommandMode = true)
+                            }
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
+
+        rippleRing = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#5500E5FF"))
+                setStroke(4, Color.parseColor("#00E5FF"))
+            }
+        }
+
+        coreBall = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#80F5FF"), Color.parseColor("#00B8D4"))
+            ).apply { shape = GradientDrawable.OVAL }
+            elevation = 16f
+        }
+
+        overlayContainer?.addView(rippleRing, FrameLayout.LayoutParams(corePx, corePx, Gravity.CENTER))
+        overlayContainer?.addView(coreBall, FrameLayout.LayoutParams(corePx, corePx, Gravity.CENTER))
+
+        try { windowManager?.addView(overlayContainer, overlayParams) } catch (_: Exception) {}
+    }
+
+    private fun startListeningOnce(directCommandMode: Boolean = true) {
+        handler.post {
+            if (isPausedByForeground || isListeningNow) return@post
+            try {
+                isListeningNow = true
+                handler.post(rippleRunnable)
+                speechRecognizer?.destroy()
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                speechRecognizer?.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {}
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onError(error: Int) {
+                        isListeningNow = false
+                    }
+                    override fun onResults(results: Bundle?) {
+                        isListeningNow = false
+                        val best = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                        if (best.isNotEmpty()) {
+                            val wakeRegex = Regex("(?i)(hey\\s*|ok\\s*|hello\\s*)?(saahin|sahin|mehnaz)")
+                            val cleaned = best.replace(wakeRegex, "").trim().ifEmpty { best }
+                            if (!handleZeroLatencyOfflineCommand(cleaned)) {
+                                askGeminiInBackground(cleaned)
+                            }
+                        }
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) {}
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+
+                val lang = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("app_lang", "hi-IN") ?: "hi-IN"
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                }
+                speechRecognizer?.startListening(intent)
+            } catch (_: Exception) {
+                isListeningNow = false
+            }
+        }
+    }
+
+    private fun handleZeroLatencyOfflineCommand(cmdText: String): Boolean {
+        val c = cmdText.lowercase(Locale.getDefault())
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+        if (c.contains("volume up") || c.contains("aawaz badhao")) {
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+            speak("Volume badha diya hai.")
+            return true
+        }
+        if (c.contains("volume down") || c.contains("aawaz kam")) {
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+            speak("Volume kam kar diya hai.")
+            return true
+        }
+        if (c == "back" || c.contains("back jao")) {
+            SaahinAccessibilityService.instance?.performScreenCommand("BACK", "")
+            return true
+        }
+        if (c.contains("home screen") || c.contains("home jao")) {
+            SaahinAccessibilityService.instance?.performScreenCommand("HOME", "")
+            return true
+        }
+        if (c.contains("screenshot")) {
+            SaahinAccessibilityService.instance?.performScreenCommand("SCREENSHOT", "")
+            speak("Screenshot le liya hai.")
+            return true
+        }
+        if (c.contains("flashlight on") || c.contains("torch on") || c.contains("light jalao")) {
+            executeSingleAction("TORCH", "ON", emptyList())
+            speak("Flashlight on kar di hai.")
+            return true
+        }
+        if (c.contains("flashlight off") || c.contains("torch off") || c.contains("light band")) {
+            executeSingleAction("TORCH", "OFF", emptyList())
+            speak("Flashlight off kar di hai.")
+            return true
+        }
+        if (c.contains("battery")) {
+            val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+            val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            speak("Aasim, abhi battery $pct percent hai.")
+            return true
+        }
+        return false
+    }
+
+    private fun callGeminiEndpoint(apiKey: String, sysPrompt: String, prompt: String): JSONObject {
+        val payload = JSONObject().apply {
+            put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
+            put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+        }
+        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            setRequestProperty("Content-Type", "application/json")
+            connectTimeout = 15000
+            readTimeout = 20000
+            doOutput = true
+        }
+        OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
+        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+        return JSONObject(stream?.bufferedReader()?.readText() ?: "{}")
+    }
+
+    private fun askGeminiInBackground(prompt: String) {
+        val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+        val apiKey = prefs.getString("api_key", "")?.trim() ?: ""
+        val userInfo = prefs.getString("user_info", "Name: Aasim") ?: "Name: Aasim"
+        val allowedApps = prefs.getString("allowed_apps", "{}") ?: "{}"
+        val appLang = prefs.getString("app_lang", "hi-IN") ?: "hi-IN"
+
+        if (apiKey.isEmpty()) {
+            speak("Pehle Saahin app kholkar Settings mein apni Gemini API key save karein.")
+            return
+        }
+
+        val screenContext = SaahinAccessibilityService.instance?.readFullScreenText() ?: ""
+
+        thread {
+            try {
+                val sysPrompt = """Tumhara naam Saahin (aur Mehnaz bhi) hai, ek smart female AI assistant. Language: $appLang.
+CREATOR IDENTITY: Agar koi poochhe tumhe kisne banaya, to kaho: "Mujhe Aasim ne banaya hai, aur is app ka design AI ki madad se taiyar kiya gaya hai."
+PERMISSION: User ne screen par scroll, like, comment, share, subscribe aur text type karne ki poori anumati di hai.
+Active Screen: [$screenContext] | User: $userInfo | Allowed Apps: $allowedApps
+Actions (reply ke end mein lagao):
+- YouTube play: [ACTION:PLAY_YOUTUBE|search_query|LIKE,SUBSCRIBE]
+- Other app search: [ACTION:SEARCH_IN_APP|package_name|search_query|true]
+- Screen: [ACTION:SCREEN|LIKE], [ACTION:SCREEN|COMMENT|text], [ACTION:SCREEN|SUBSCRIBE], [ACTION:SCREEN|SHARE], [ACTION:SCREEN|SCROLL_DOWN], [ACTION:SCREEN|SCROLL_UP]
+- App: [ACTION:OPEN_APP|package_name], Call: [ACTION:CALL|phone_number], Torch: [ACTION:TORCH|ON]"""
+
+                val json = callGeminiEndpoint(apiKey, sysPrompt, prompt)
+                if (json.has("error")) {
+                    val errMsg = json.optJSONObject("error")?.optString("message") ?: "API key check karein"
+                    speak("API error: $errMsg")
+                    return@thread
+                }
+
+                val reply = json.optJSONArray("candidates")?.optJSONObject(0)
+                    ?.optJSONObject("content")?.optJSONArray("parts")
+                    ?.optJSONObject(0)?.optString("text")
+
+                if (!reply.isNullOrBlank()) {
+                    handleAction(reply)
+                    speak(reply)
+                }
+            } catch (_: Exception) {
+                speak("Internet connection check karein.")
+            }
+        }
+    }
+
+    private fun handleAction(reply: String) {
+        val matches = Regex("\\[ACTION:(.*?)\\]").findAll(reply).toList()
+        var stepDelay = 0L
+        for (match in matches) {
+            val parts = match.groupValues[1].split("|")
+            if (parts.size < 2) continue
+            val cmd = parts[0].trim()
+            val param = parts[1].trim()
+            handler.postDelayed({ executeSingleAction(cmd, param, parts) }, stepDelay)
+            stepDelay += 1300L
+        }
+    }
+
+    private fun executeSingleAction(cmd: String, param: String, parts: List<String>) {
+        when (cmd) {
+            "PLAY_YOUTUBE" -> {
+                val postActs = parts.getOrNull(2)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+                val encoded = URLEncoder.encode(param, "UTF-8")
+                val ytIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
+                    setPackage("com.google.android.youtube")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                try {
+                    startActivity(ytIntent)
+                    SaahinAccessibilityService.instance?.startAutomation("com.google.android.youtube", param, true, skipSearchStep = true, postActions = postActs)
+                } catch (_: Exception) {}
+            }
+            "SEARCH_IN_APP" -> if (parts.size >= 3) {
+                val query = parts[2].trim()
+                val shouldPlay = parts.getOrNull(3)?.trim()?.equals("true", true) ?: true
+                packageManager.getLaunchIntentForPackage(param)?.let {
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    startActivity(it)
+                    SaahinAccessibilityService.instance?.startAutomation(param, query, shouldPlay, skipSearchStep = false)
+                }
+            }
+            "SCREEN" -> SaahinAccessibilityService.instance?.performScreenCommand(param, parts.getOrNull(2)?.trim() ?: "")
+            "OPEN_APP" -> packageManager.getLaunchIntentForPackage(param)?.let {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                startActivity(it)
+            }
+            "CALL" -> {
+                val clean = param.replace(Regex("[^0-9+]"), "")
+                if (clean.isNotEmpty()) startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:$clean")).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+            }
+            "TORCH" -> try {
+                val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                cm.cameraIdList.firstOrNull()?.let { cm.setTorchMode(it, param.equals("ON", true)) }
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun speak(text: String) {
+        val clean = text.replace(Regex("```[\\s\\S]*?```"), "Code tayar hai.")
+            .replace(Regex("\\[ACTION:.*?\\]"), "")
+            .replace("*", "")
+            .trim()
+        SaahinVoiceEngine.applyVoice(this, tts)
+        val params = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "saahin_bg") }
+        tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, params, "saahin_bg")
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (overlayContainer == null && Settings.canDrawOverlays(this)) setupFloatingCyanBall()
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        try { sensorManager?.unregisterListener(this) } catch (_: Exception) {}
+        tts?.shutdown()
+        speechRecognizer?.destroy()
+        overlayContainer?.let { try { windowManager?.removeView(it) } catch (_: Exception) {} }
+        super.onDestroy()
+    }
+}
+'''
+write_file("app/src/main/java/com/wasim/saahinai/SaahinBackgroundService.kt", bg_kt)
+print("Part 1 v1.7.0 Done!")

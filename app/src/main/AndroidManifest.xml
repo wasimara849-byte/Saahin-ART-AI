@@ -31,6 +31,7 @@
 
         <service
             android:name=".SaahinBackgroundService"
+            android:foregroundServiceType="microphone"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="microphone" />
