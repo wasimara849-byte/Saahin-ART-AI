@@ -741,36 +741,5 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
             }
         }
-            startActivity(intent)
-        }
-
-        @JavascriptInterface
-        fun openNotificationAccess() {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }
-
-        @JavascriptInterface
-        fun saveMemoryFact(fact: String) {
-            val prefs = getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-            val old = prefs.getString("memory_vault", "") ?: ""
-            prefs.edit().putString("memory_vault", "$old | $fact".trim(' ', '|')).apply()
-        }
-
-        @JavascriptInterface
-        fun getMemoryVault(): String {
-            return getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).getString("memory_vault", "") ?: ""
-        }
-
-        @JavascriptInterface
-        fun openAccessibilitySettings() {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-    }
-
-    override fun onDestroy() {
-        tts?.shutdown()
-        safetyRecorderFg?.release()
-        speechRecognizer?.destroy()
-        super.onDestroy()
     }
 }
