@@ -4,7 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
-import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -65,21 +66,21 @@ class SaahinAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun clickNodeOrParent(node: AccessibilityNodeInfo?): Boolean {
-        var cur = node
-        while (cur != null) {
-            if (cur.isClickable) {
-                return cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            }
-            cur = cur.parent
+    fun clickByText(query: String): Boolean {
+        return tapNodeByText(query)
+    }
+
+    fun readFullScreenText(): String {
+        val root = rootInActiveWindow ?: return ""
+        val sb = StringBuilder()
+        fun traverse(node: AccessibilityNodeInfo?) {
+            if (node == null) return
+            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { sb.append(it).append(" ") }
+            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { sb.append(it).append(" ") }
+            for (i in 0 until node.childCount) traverse(node.getChild(i))
         }
-        val rect = Rect()
-        node?.getBoundsInScreen(rect)
-        if (!rect.isEmpty) {
-            tapAt(rect.centerX().toFloat(), rect.centerY().toFloat())
-            return true
-        }
-        return false
+        traverse(root)
+        return sb.toString().trim()
     }
 
     fun seekVideoSeconds(seconds: Int, forward: Boolean) {
@@ -103,15 +104,8 @@ class SaahinAccessibilityService : AccessibilityService() {
         val cy = dm.heightPixels / 2f
         val offsetStart = if (zoomIn) 60f else 280f
         val offsetEnd = if (zoomIn) 280f else 60f
-
-        val p1 = Path().apply {
-            moveTo(cx - offsetStart, cy)
-            lineTo(cx - offsetEnd, cy)
-        }
-        val p2 = Path().apply {
-            moveTo(cx + offsetStart, cy)
-            lineTo(cx + offsetEnd, cy)
-        }
+        val p1 = Path().apply { moveTo(cx - offsetStart, cy); lineTo(cx - offsetEnd, cy) }
+        val p2 = Path().apply { moveTo(cx + offsetStart, cy); lineTo(cx + offsetEnd, cy) }
         val g = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(p1, 0, 320))
             .addStroke(GestureDescription.StrokeDescription(p2, 0, 320))
@@ -120,65 +114,16 @@ class SaahinAccessibilityService : AccessibilityService() {
     }
 
     fun setVideoQuality(qualityLabel: String) {
-        // Opens player settings / quality menu on YouTube or media players
         if (!tapNodeByText("Settings") && !tapNodeByText("More options")) {
             val dm = resources.displayMetrics
             tapAt(dm.widthPixels * 0.92f, dm.heightPixels * 0.09f)
         }
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        Handler(Looper.getMainLooper()).postDelayed({
             tapNodeByText("Quality")
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            Handler(Looper.getMainLooper()).postDelayed({
                 tapNodeByText(qualityLabel)
             }, 600)
         }, 650)
-    }
-
-    fun startAutomation(
-        action: String = "",
-        query: String = "",
-        skipSearchStep: Boolean = false,
-        postActions: List<String> = emptyList()
-    ) {
-        val target = query.ifBlank { action }
-        if (target.isNotBlank()) {
-            tapNodeByText(target)
-        }
-    }
-
-    fun startAutomation(
-        action: String,
-        query: String,
-        commentText: String,
-        skipSearchStep: Boolean = false,
-        postActions: List<String> = emptyList()
-    ) {
-        val target = query.ifBlank { commentText.ifBlank { action } }
-        if (target.isNotBlank()) {
-            tapNodeByText(target)
-        }
-    }
-
-    fun clickByText(query: String): Boolean {
-        return tapNodeByText(query)
-    }
-
-    fun readFullScreenText(): String {
-        val root = rootInActiveWindow ?: return ""
-        val sb = StringBuilder()
-        fun traverse(node: AccessibilityNodeInfo?) {
-            if (node == null) return
-            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                sb.append(it).append(" ")
-            }
-            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                sb.append(it).append(" ")
-            }
-            for (i in 0 until node.childCount) {
-                traverse(node.getChild(i))
-            }
-        }
-        traverse(root)
-        return sb.toString().trim()
     }
 
     fun performScreenCommand(command: String, arg: String = "") {
@@ -202,49 +147,32 @@ class SaahinAccessibilityService : AccessibilityService() {
         }
     }
 
-
+    // Exact 5-parameter legacy compatibility matching MainActivity & SaahinBackgroundService
     fun startAutomation(
-        action: String = "",
+        packageName: String = "",
         query: String = "",
+        shouldPlay: Boolean = true,
         skipSearchStep: Boolean = false,
         postActions: List<String> = emptyList()
     ) {
-        val target = query.ifBlank { action }
-        if (target.isNotBlank()) tapNodeByText(target)
+        val target = query.ifBlank { packageName }
+        if (target.isNotBlank()) {
+            tapNodeByText(target)
+        }
     }
 
-    fun startAutomation(
-        action: String,
-        query: String,
-        commentText: String,
-        skipSearchStep: Boolean = false,
-        postActions: List<String> = emptyList()
-    ) {
-        val target = query.ifBlank { commentText.ifBlank { action } }
-        if (target.isNotBlank()) tapNodeByText(target)
+    private fun clickNodeOrParent(node: AccessibilityNodeInfo?): Boolean {
+        var cur = node
+        while (cur != null) {
+            if (cur.isClickable) return cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            cur = cur.parent
+        }
+        val rect = Rect()
+        node?.getBoundsInScreen(rect)
+        if (!rect.isEmpty) {
+            tapAt(rect.centerX().toFloat(), rect.centerY().toFloat())
+            return true
+        }
+        return false
     }
-
-    fun startAutomation(
-        appPackage: String,
-        action: String,
-        query: String,
-        commentText: String,
-        skipSearchStep: Boolean = false,
-        postActions: List<String> = emptyList()
-    ) {
-        val target = query.ifBlank { commentText.ifBlank { action } }
-        if (target.isNotBlank()) tapNodeByText(target)
-    }
-
-    fun startAutomation(
-        appPackage: String,
-        action: String,
-        query: String,
-        skipSearchStep: Boolean = false,
-        postActions: List<String> = emptyList()
-    ) {
-        val target = query.ifBlank { action }
-        if (target.isNotBlank()) tapNodeByText(target)
-    }
-
 }
