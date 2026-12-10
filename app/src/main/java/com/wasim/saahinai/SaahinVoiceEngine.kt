@@ -21,8 +21,11 @@ object SaahinVoiceEngine {
     fun resolveVoiceId(preset: String): String {
         return when {
             preset.startsWith("custom:") -> preset.removePrefix("custom:")
-            preset == "el_aria" -> "9BWtsMINqrJLrRacOk9x"   // Aria Express
-            preset == "el_rachel" -> "21m00Tcm4TlvDq8ikWAM" // 11Labs Classic
+            preset == "el_tara" -> "TA6LGZpsqStKtSaGiXND"     // Tara
+            preset == "el_nishi" -> "7wlfJf72PCt9FjPj0Beg"    // Nishi
+            preset == "el_monika" -> "f1abxvIEijusskcPWE5x"   // Monika Sogam
+            preset == "el_aria" -> "9BWtsMINqrJLrRacOk9x"     // Aria Express
+            preset == "el_rachel" -> "21m00Tcm4TlvDq8ikWAM"   // 11Labs Classic
             else -> ""
         }
     }
@@ -48,14 +51,14 @@ object SaahinVoiceEngine {
             callback(false, "Pehle Settings mein apni ElevenLabs API Key save karein.")
             return
         }
-        if (!audioFile.exists() || audioFile.length() < 1000) {
-            callback(false, "Voice sample bahut chhota hai, kam se kam 5 second record karein.")
+        if (!audioFile.exists() || audioFile.length() < 800) {
+            callback(false, "Recording chhoti hai, kam se kam 5 second bolein.")
             return
         }
 
         thread {
             try {
-                val boundary = "----SaahinCloneBoundary${System.currentTimeMillis()}"
+                val boundary = "----SaahinClone${System.currentTimeMillis()}"
                 val url = URL("https://api.elevenlabs.io/v1/voices/add")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
@@ -72,7 +75,7 @@ object SaahinVoiceEngine {
                     out.writeBytes("$voiceName\r\n")
 
                     out.writeBytes("--$boundary\r\n")
-                    out.writeBytes("Content-Disposition: form-data; name=\"files\"; filename=\"sample.m4a\"\r\n")
+                    out.writeBytes("Content-Disposition: form-data; name=\"files\"; filename=\"voice_sample.mp4\"\r\n")
                     out.writeBytes("Content-Type: audio/mp4\r\n\r\n")
                     FileInputStream(audioFile).use { inp -> inp.copyTo(out) }
                     out.writeBytes("\r\n--$boundary--\r\n")
@@ -82,11 +85,11 @@ object SaahinVoiceEngine {
                 val respText = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: "{}"
                 val json = JSONObject(respText)
                 if (code in 200..299 && json.has("voice_id")) {
-                    val newVoiceId = json.getString("voice_id")
-                    callback(true, newVoiceId)
+                    callback(true, json.getString("voice_id"))
                 } else {
-                    val err = json.optJSONObject("detail")?.optString("message")
-                        ?: json.optString("detail", "ElevenLabs cloning failed (Creator plan ya valid key check karein)")
+                    val detailObj = json.optJSONObject("detail")
+                    val err = detailObj?.optString("message")
+                        ?: json.optString("detail", "HTTP $code: ElevenLabs key mein Voices=Write permission aur Starter plan check karein.")
                     callback(false, err)
                 }
             } catch (e: Exception) {
@@ -104,7 +107,7 @@ object SaahinVoiceEngine {
 
         val prefs = context.getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
         val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
-        val preset = prefs.getString("voice_preset", "el_aria") ?: "el_aria"
+        val preset = prefs.getString("voice_preset", "el_tara") ?: "el_tara"
         val voiceId = resolveVoiceId(preset)
 
         if (preset == "local_hi" || elKey.isEmpty() || voiceId.isEmpty()) {
@@ -131,7 +134,7 @@ object SaahinVoiceEngine {
                     put("model_id", "eleven_multilingual_v2")
                     put("voice_settings", JSONObject().apply {
                         put("stability", 0.45)
-                        put("similarity_boost", 0.82)
+                        put("similarity_boost", 0.85)
                     })
                 }
                 OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }

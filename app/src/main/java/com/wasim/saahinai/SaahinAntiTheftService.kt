@@ -1,5 +1,6 @@
 package com.wasim.saahinai
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -30,7 +31,10 @@ class SaahinAntiTheftService : Service() {
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_USER_PRESENT) {
-                stopSelf()
+                val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                if (!km.isKeyguardLocked) {
+                    stopSelf()
+                }
             }
         }
     }
@@ -38,6 +42,11 @@ class SaahinAntiTheftService : Service() {
     private val sirenKeepAlive = object : Runnable {
         override fun run() {
             if (!isAlarmActive) return
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            if (!km.isKeyguardLocked) {
+                stopSelf()
+                return
+            }
             try {
                 val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
@@ -46,7 +55,7 @@ class SaahinAntiTheftService : Service() {
                     ringtone?.play()
                 }
             } catch (_: Exception) {}
-            handler.postDelayed(this, 1400)
+            handler.postDelayed(this, 1000)
         }
     }
 
@@ -60,7 +69,7 @@ class SaahinAntiTheftService : Service() {
         }
         val notif: Notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("ANTI-THEFT ALERT ACTIVE")
-            .setContentText("Unlock phone with correct PIN/Fingerprint to stop alarm")
+            .setContentText("Unlock phone with PIN/Fingerprint to stop alarm")
             .setSmallIcon(R.drawable.ic_saahin_logo)
             .setOngoing(true)
             .build()
@@ -111,11 +120,7 @@ class SaahinAntiTheftService : Service() {
         isAlarmActive = false
         handler.removeCallbacksAndMessages(null)
         try { unregisterReceiver(unlockReceiver) } catch (_: Exception) {}
-        try {
-            ringtone?.stop()
-            tts?.stop()
-            tts?.shutdown()
-        } catch (_: Exception) {}
+        try { ringtone?.stop(); tts?.stop(); tts?.shutdown() } catch (_: Exception) {}
         super.onDestroy()
     }
 }

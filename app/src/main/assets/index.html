@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v1.9.0</title>
+<title>Saahin AI v2.0.0</title>
 <style>
   :root {
     --bg-main: #060912;
@@ -108,7 +108,7 @@
     </button>
     <div class="brand-wrap">
       <span class="brand-title">Saahin AI</span>
-      <span class="version-tag">v1.9.0</span>
+      <span class="version-tag">v2.0.0</span>
     </div>
   </div>
   <div class="header-right">
@@ -159,7 +159,7 @@
 
 <div id="settingsModal" class="modal">
   <div class="modal-head">
-    <span style="font-weight:700;font-size:16px">Saahin AI v1.9.0 Settings</span>
+    <span style="font-weight:700;font-size:16px">Saahin AI v2.0.0 Settings</span>
     <button class="icon-btn" onclick="closeSettings()">X</button>
   </div>
   <div class="modal-body">
@@ -318,11 +318,14 @@ function initApp() {
 function populateVoiceDropdown() {
   const sel = document.getElementById('voicePresetSelect');
   if (!sel) return;
-  const current = localStorage.getItem('saahin_voice_preset') || 'el_aria';
+  const current = localStorage.getItem('saahin_voice_preset') || 'el_tara';
   sel.innerHTML = `
-    <option value="el_aria">1. Aria Express (ElevenLabs Expressive)</option>
-    <option value="el_rachel">2. 11Labs Classic (Rachel Warm Female)</option>
-    <option value="local_hi">3. Local Voice (Offline Hindi Female)</option>
+    <option value="el_tara">1. Tara (Original Indian Hindi Female)</option>
+    <option value="el_nishi">2. Nishi (Original Indian Soft Female)</option>
+    <option value="el_monika">3. Monika Sogam (Original Indian Expressive)</option>
+    <option value="el_aria">4. Aria Express (ElevenLabs Expressive)</option>
+    <option value="el_rachel">5. 11Labs Classic (Rachel Warm Female)</option>
+    <option value="local_hi">6. Local Voice (Offline Hindi Female)</option>
   `;
   clonedVoices.forEach((cv, i) => {
     const opt = document.createElement('option');
@@ -331,7 +334,7 @@ function populateVoiceDropdown() {
     sel.appendChild(opt);
   });
   sel.value = current;
-  if (!sel.value) sel.value = 'el_aria';
+  if (!sel.value) sel.value = 'el_tara';
 }
 
 function syncToAndroid() {
@@ -339,7 +342,7 @@ function syncToAndroid() {
   const apiKey = localStorage.getItem('saahin_api_key') || '';
   const elevenKey = localStorage.getItem('saahin_eleven_key') || '';
   const userInfo = localStorage.getItem('saahin_user_info') || 'Name: Aasim';
-  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'el_aria';
+  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'el_tara';
   const appLang = localStorage.getItem('saahin_lang') || 'hi-IN';
   AndroidBridge.syncSettings(apiKey, userInfo, JSON.stringify(allowedApps), elevenKey, '', voicePreset, appLang);
 }
@@ -779,6 +782,7 @@ function saveSettings(closeAfter = true) {
 }
 
 window.addEventListener('focus', refreshSecurityStatuses);
+setInterval(() => { if (document.getElementById('settingsModal').classList.contains('open')) refreshSecurityStatuses(); }, 1200);
 initApp();
 </script>
 </body>
