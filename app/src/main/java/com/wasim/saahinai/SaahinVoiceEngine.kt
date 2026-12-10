@@ -2,7 +2,10 @@ package com.wasim.saahinai
 
 import android.content.Context
 import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.widget.Toast
 import org.json.JSONObject
 import java.io.DataOutputStream
 import java.io.File
@@ -17,6 +20,7 @@ import kotlin.concurrent.thread
 object SaahinVoiceEngine {
 
     private var activePlayer: MediaPlayer? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun resolveVoiceId(preset: String): String {
         return when {
@@ -30,18 +34,31 @@ object SaahinVoiceEngine {
         }
     }
 
-    fun applyLocalTts(tts: TextToSpeech?) {
+    fun applyLocalTts(tts: TextToSpeech?, preset: String = "local_hi") {
         if (tts == null) return
-        tts.language = Locale("hi", "IN")
         val voices = try { tts.voices?.toList() ?: emptyList() } catch (_: Exception) { emptyList() }
-        voices.firstOrNull { it.name.contains("hi-in-x-hia", true) }?.let { tts.voice = it }
-        tts.setPitch(1.16f)
-        tts.setSpeechRate(1.00f)
+        if (preset == "local_en") {
+            tts.language = Locale("en", "IN")
+            voices.firstOrNull { it.name.contains("en-in-x-ena", true) || it.name.contains("en-in-x-enc", true) }?.let { tts.voice = it }
+            tts.setPitch(1.12f)
+            tts.setSpeechRate(1.02f)
+        } else {
+            tts.language = Locale("hi", "IN")
+            voices.firstOrNull { it.name.contains("hi-in-x-hia", true) || it.name.contains("hi-in-x-hid", true) }?.let { tts.voice = it }
+            tts.setPitch(1.18f)
+            tts.setSpeechRate(1.00f)
+        }
     }
 
     fun stopSpeaking(tts: TextToSpeech?) {
         try { activePlayer?.stop(); activePlayer?.release(); activePlayer = null } catch (_: Exception) {}
         try { tts?.stop() } catch (_: Exception) {}
+    }
+
+    private fun showToast(context: Context, msg: String) {
+        mainHandler.post {
+            Toast.makeText(context.applicationContext, msg, Toast.LENGTH_LONG).show()
+        }
     }
 
     fun cloneVoiceOnElevenLabs(context: Context, voiceName: String, audioFile: File, callback: (Boolean, String) -> Unit) {
@@ -89,7 +106,7 @@ object SaahinVoiceEngine {
                 } else {
                     val detailObj = json.optJSONObject("detail")
                     val err = detailObj?.optString("message")
-                        ?: json.optString("detail", "HTTP $code: ElevenLabs key mein Voices=Write permission aur Starter plan check karein.")
+                        ?: json.optString("detail", "HTTP $code: ElevenLabs Free plan mein Voice Cloning allow nahi hai (Starter plan zaroori hai).")
                     callback(false, err)
                 }
             } catch (e: Exception) {
@@ -98,7 +115,7 @@ object SaahinVoiceEngine {
         }
     }
 
-    fun speak(context: Context, tts: TextToSpeech?, rawText: String, onStart: (() -> Unit)? = null, onDone: (() -> Unit)? = null) {
+    fun speak(context: Context, tts: TextToSpeech?, rawText: String, isTest: Boolean = false, onStart: (() -> Unit)? = null, onDone: (() -> Unit)? = null) {
         val clean = rawText.replace(Regex("```[\\s\\S]*?```"), "Code screen par likh diya hai.")
             .replace(Regex("\\[ACTION:.*?\\]"), "")
             .replace("*", "")
@@ -110,8 +127,18 @@ object SaahinVoiceEngine {
         val preset = prefs.getString("voice_preset", "el_tara") ?: "el_tara"
         val voiceId = resolveVoiceId(preset)
 
-        if (preset == "local_hi" || elKey.isEmpty() || voiceId.isEmpty()) {
-            applyLocalTts(tts)
+        if (preset.startsWith("local_") || voiceId.isEmpty()) {
+            stopSpeaking(tts)
+            applyLocalTts(tts, preset)
+            onStart?.invoke()
+            tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_local")
+            return
+        }
+
+        if (elKey.isEmpty()) {
+            if (isTest) showToast(context, "ElevenLabs API Key khali hai! Local voice chal rahi hai.")
+            stopSpeaking(tts)
+            applyLocalTts(tts, "local_hi")
             onStart?.invoke()
             tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_local")
             return
@@ -125,8 +152,8 @@ object SaahinVoiceEngine {
                     setRequestProperty("xi-api-key", elKey)
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("Accept", "audio/mpeg")
-                    connectTimeout = 12000
-                    readTimeout = 20000
+                    connectTimeout = 15000
+                    readTimeout = 25000
                     doOutput = true
                 }
                 val body = JSONObject().apply {
@@ -139,26 +166,45 @@ object SaahinVoiceEngine {
                 }
                 OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
 
-                if (conn.responseCode in 200..299) {
-                    val tempMp3 = File(context.cacheDir, "saahin_el_voice.mp3")
+                val code = conn.responseCode
+                if (code in 200..299) {
+                    val tempMp3 = File(context.cacheDir, "saahin_el_${System.currentTimeMillis()}.mp3")
+                    context.cacheDir.listFiles()?.filter { it.name.startsWith("saahin_el_") }?.forEach { it.delete() }
                     conn.inputStream.use { inp -> FileOutputStream(tempMp3).use { out -> inp.copyTo(out) } }
-                    stopSpeaking(tts)
-                    val mp = MediaPlayer().apply {
-                        setDataSource(tempMp3.absolutePath)
-                        setOnPreparedListener { onStart?.invoke(); start() }
-                        setOnCompletionListener { it.release(); activePlayer = null; onDone?.invoke() }
-                        prepareAsync()
+                    mainHandler.post {
+                        stopSpeaking(tts)
+                        val mp = MediaPlayer().apply {
+                            setDataSource(tempMp3.absolutePath)
+                            setOnPreparedListener { onStart?.invoke(); start() }
+                            setOnCompletionListener { it.release(); activePlayer = null; onDone?.invoke() }
+                            prepareAsync()
+                        }
+                        activePlayer = mp
                     }
-                    activePlayer = mp
                 } else {
-                    applyLocalTts(tts)
+                    val errStr = conn.errorStream?.bufferedReader()?.readText() ?: ""
+                    val msg = try {
+                        JSONObject(errStr).optJSONObject("detail")?.optString("message")
+                            ?: JSONObject(errStr).optString("detail", "HTTP $code")
+                    } catch (_: Exception) { "HTTP $code" }
+                    if (isTest) {
+                        showToast(context, "ElevenLabs Error ($code): $msg")
+                    }
+                    mainHandler.post {
+                        stopSpeaking(tts)
+                        applyLocalTts(tts, "local_hi")
+                        onStart?.invoke()
+                        tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_local")
+                    }
+                }
+            } catch (e: Exception) {
+                if (isTest) showToast(context, "ElevenLabs Connection Error: ${e.message}")
+                mainHandler.post {
+                    stopSpeaking(tts)
+                    applyLocalTts(tts, "local_hi")
                     onStart?.invoke()
                     tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_local")
                 }
-            } catch (_: Exception) {
-                applyLocalTts(tts)
-                onStart?.invoke()
-                tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_local")
             }
         }
     }

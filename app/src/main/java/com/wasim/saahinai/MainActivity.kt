@@ -177,7 +177,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun testCurrentVoice() {
             runOnUiThread {
-                SaahinVoiceEngine.speak(this@MainActivity, tts, "Assalam-o-Alaikum Aasim. Meri ElevenLabs voice ab active hai. Bataiye main aapki kya madad karun?")
+                SaahinVoiceEngine.speak(this@MainActivity, tts, "Assalam-o-Alaikum Aasim. Meri nayi voice ab active hai. Bataiye main aapki kya madad karun?", isTest = true)
             }
         }
 
