@@ -545,6 +545,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
+        fun syncMyElevenLabsVoices() {
+            SaahinVoiceEngine.fetchAvailableVoices(this@MainActivity) { ok, res ->
+                runOnUiThread {
+                    if (ok) runJs("onElevenVoicesLoaded(${org.json.JSONObject.quote(res)})")
+                    else Toast.makeText(this@MainActivity, res, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun openAntiTheftAdmin() {
             val comp = ComponentName(this@MainActivity, SaahinDeviceAdminReceiver::class.java)
             val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {

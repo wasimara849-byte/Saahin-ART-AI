@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.DataOutputStream
 import java.io.File
@@ -22,14 +23,18 @@ object SaahinVoiceEngine {
     private var activePlayer: MediaPlayer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    // ElevenLabs Premade Multilingual Voices (Work on Free Tier API Keys)
     fun resolveVoiceId(preset: String): String {
         return when {
             preset.startsWith("custom:") -> preset.removePrefix("custom:")
-            preset == "el_tara" -> "TA6LGZpsqStKtSaGiXND"     // Tara
-            preset == "el_nishi" -> "7wlfJf72PCt9FjPj0Beg"    // Nishi
-            preset == "el_monika" -> "f1abxvIEijusskcPWE5x"   // Monika Sogam
-            preset == "el_aria" -> "9BWtsMINqrJLrRacOk9x"     // Aria Express
-            preset == "el_rachel" -> "21m00Tcm4TlvDq8ikWAM"   // 11Labs Classic
+            preset == "el_aria" -> "9BWtsMINqrJLrRacOk9x"      // Aria Express (Premade)
+            preset == "el_sarah" -> "EXAVITQu4vr4xnSDxMaL"     // Sarah Soft Hindi/Eng (Premade)
+            preset == "el_alice" -> "Xb7hH8MSUJpSbSDYk0k2"     // Alice Clear Female (Premade)
+            preset == "el_matilda" -> "XrExE9yKIg1WjnnlVkGX"   // Matilda Warm Female (Premade)
+            preset == "el_rachel" -> "21m00Tcm4TlvDq8ikWAM"    // Rachel Classic (Premade)
+            preset == "el_tara" -> "TA6LGZpsqStKtSaGiXND"      // Library ID (Requires Paid Plan)
+            preset == "el_nishi" -> "7wlfJf72PCt9FjPj0Beg"     // Library ID (Requires Paid Plan)
+            preset == "el_monika" -> "f1abxvIEijusskcPWE5x"    // Library ID (Requires Paid Plan)
             else -> ""
         }
     }
@@ -58,6 +63,48 @@ object SaahinVoiceEngine {
     private fun showToast(context: Context, msg: String) {
         mainHandler.post {
             Toast.makeText(context.applicationContext, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun fetchAvailableVoices(context: Context, callback: (Boolean, String) -> Unit) {
+        val prefs = context.getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+        val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
+        if (elKey.isEmpty()) {
+            callback(false, "Pehle ElevenLabs API Key save karein.")
+            return
+        }
+        thread {
+            try {
+                val url = URL("https://api.elevenlabs.io/v1/voices")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("xi-api-key", elKey)
+                    connectTimeout = 15000
+                    readTimeout = 20000
+                }
+                val code = conn.responseCode
+                val resp = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: "{}"
+                if (code in 200..299) {
+                    val voicesArr = JSONObject(resp).optJSONArray("voices") ?: JSONArray()
+                    val outArr = JSONArray()
+                    for (i in 0 until voicesArr.length()) {
+                        val v = voicesArr.getJSONObject(i)
+                        val cat = v.optString("category", "")
+                        if (cat == "premade" || cat == "cloned" || cat == "generated") {
+                            outArr.put(JSONObject().apply {
+                                put("id", v.getString("voice_id"))
+                                put("name", v.getString("name"))
+                                put("category", cat)
+                            })
+                        }
+                    }
+                    callback(true, outArr.toString())
+                } else {
+                    callback(false, "HTTP $code: Invalid API key")
+                }
+            } catch (e: Exception) {
+                callback(false, "Network error: ${e.message}")
+            }
         }
     }
 
@@ -106,7 +153,7 @@ object SaahinVoiceEngine {
                 } else {
                     val detailObj = json.optJSONObject("detail")
                     val err = detailObj?.optString("message")
-                        ?: json.optString("detail", "HTTP $code: ElevenLabs Free plan mein Voice Cloning allow nahi hai (Starter plan zaroori hai).")
+                        ?: json.optString("detail", "HTTP $code: ElevenLabs Free plan mein Voice Cloning allow nahi hai.")
                     callback(false, err)
                 }
             } catch (e: Exception) {
@@ -124,7 +171,7 @@ object SaahinVoiceEngine {
 
         val prefs = context.getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
         val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
-        val preset = prefs.getString("voice_preset", "el_tara") ?: "el_tara"
+        val preset = prefs.getString("voice_preset", "el_aria") ?: "el_aria"
         val voiceId = resolveVoiceId(preset)
 
         if (preset.startsWith("local_") || voiceId.isEmpty()) {
@@ -188,7 +235,7 @@ object SaahinVoiceEngine {
                             ?: JSONObject(errStr).optString("detail", "HTTP $code")
                     } catch (_: Exception) { "HTTP $code" }
                     if (isTest) {
-                        showToast(context, "ElevenLabs Error ($code): $msg")
+                        showToast(context, "ElevenLabs ($code): $msg — Aria Express ya Sarah select karein!")
                     }
                     mainHandler.post {
                         stopSpeaking(tts)
@@ -198,7 +245,7 @@ object SaahinVoiceEngine {
                     }
                 }
             } catch (e: Exception) {
-                if (isTest) showToast(context, "ElevenLabs Connection Error: ${e.message}")
+                if (isTest) showToast(context, "Network Error: ${e.message}")
                 mainHandler.post {
                     stopSpeaking(tts)
                     applyLocalTts(tts, "local_hi")
