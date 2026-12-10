@@ -15,7 +15,7 @@ import java.io.FileOutputStream
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Locale
+import java.net.URLEncoder
 import kotlin.concurrent.thread
 
 object SaahinVoiceEngine {
@@ -26,52 +26,17 @@ object SaahinVoiceEngine {
     fun resolveVoiceId(preset: String): String {
         return when {
             preset.startsWith("custom:") -> preset.removePrefix("custom:")
-            preset == "el_alice" -> "Xb7hH8MSUJpSbSDYk0k2"     // Alice (Default Premade)
-            preset == "el_matilda" -> "XrExE9yKIg1WjnnlVkGX"   // Matilda (Default Premade)
-            preset == "el_jessica" -> "cgSgspJ2msm6clMCkdW9"   // Jessica (Default Premade)
-            preset == "el_lily" -> "pFZP5JQG7iQjIQuC4Bku"      // Lily (Default Premade)
-            preset == "el_laura" -> "FGY2WhTYpPnrIDTdsKH5"     // Laura (Default Premade)
-            preset == "el_aria" -> "9BWtsMINqrJLrRacOk9x"
-            preset == "el_rachel" -> "21m00Tcm4TlvDq8ikWAM"
-            preset == "el_tara" -> "TA6LGZpsqStKtSaGiXND"
-            preset == "el_nishi" -> "7wlfJf72PCt9FjPj0Beg"
-            preset == "el_monika" -> "f1abxvIEijusskcPWE5x"
-            else -> ""
+            preset == "el_alice" -> "Xb7hH8MSUJpSbSDYk0k2"     // Alice
+            preset == "el_matilda" -> "XrExE9yKIg1WjnnlVkGX"   // Matilda
+            preset == "el_jessica" -> "cgSgspJ2msm6clMCkdW9"   // Jessica
+            preset == "el_lily" -> "pFZP5JQG7iQjIQuC4Bku"      // Lily
+            preset == "el_laura" -> "FGY2WhTYpPnrIDTdsKH5"     // Laura
+            else -> "Xb7hH8MSUJpSbSDYk0k2"
         }
     }
 
-    fun applyLocalTts(tts: TextToSpeech?, preset: String = "local_hi_1") {
-        if (tts == null) return
-        val voices = try { tts.voices?.toList() ?: emptyList() } catch (_: Exception) { emptyList() }
-        val hiVoices = voices.filter { it.locale.language.equals("hi", true) }
-        val enInVoices = voices.filter { it.locale.language.equals("en", true) && it.locale.country.equals("IN", true) }
-
-        when (preset) {
-            "local_hi_2" -> {
-                tts.language = Locale("hi", "IN")
-                if (hiVoices.size > 1) tts.voice = hiVoices[1]
-                tts.setPitch(1.28f)
-                tts.setSpeechRate(1.04f)
-            }
-            "local_en_1" -> {
-                tts.language = Locale("en", "IN")
-                enInVoices.firstOrNull()?.let { tts.voice = it }
-                tts.setPitch(1.12f)
-                tts.setSpeechRate(0.98f)
-            }
-            "local_en_2" -> {
-                tts.language = Locale("en", "IN")
-                if (enInVoices.size > 1) tts.voice = enInVoices[1]
-                tts.setPitch(0.95f)
-                tts.setSpeechRate(1.02f)
-            }
-            else -> {
-                tts.language = Locale("hi", "IN")
-                hiVoices.firstOrNull()?.let { tts.voice = it }
-                tts.setPitch(1.05f)
-                tts.setSpeechRate(0.96f)
-            }
-        }
+    fun applyLocalTts(tts: TextToSpeech?, preset: String = "") {
+        // Local robotic TTS disabled intentionally
     }
 
     fun stopSpeaking(tts: TextToSpeech?) {
@@ -83,6 +48,38 @@ object SaahinVoiceEngine {
         mainHandler.post {
             Toast.makeText(context.applicationContext, msg, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun playAudioBytes(context: Context, bytes: ByteArray, onStart: (() -> Unit)?, onDone: (() -> Unit)?) {
+        val tempMp3 = File(context.cacheDir, "saahin_voice_${System.currentTimeMillis()}.mp3")
+        context.cacheDir.listFiles()?.filter { it.name.startsWith("saahin_voice_") }?.forEach { it.delete() }
+        FileOutputStream(tempMp3).use { it.write(bytes) }
+        mainHandler.post {
+            stopSpeaking(null)
+            val mp = MediaPlayer().apply {
+                setDataSource(tempMp3.absolutePath)
+                setOnPreparedListener { onStart?.invoke(); start() }
+                setOnCompletionListener { it.release(); activePlayer = null; onDone?.invoke() }
+                prepareAsync()
+            }
+            activePlayer = mp
+        }
+    }
+
+    private fun playCloudNeuralFallback(context: Context, text: String, onStart: (() -> Unit)?, onDone: (() -> Unit)?) {
+        try {
+            val q = URLEncoder.encode(text.take(280), "UTF-8")
+            val url = URL("https://translate.google.com/translate_tts?ie=UTF-8&tl=hi&client=tw-ob&q=$q")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "Mozilla/5.0")
+                connectTimeout = 10000
+                readTimeout = 15000
+            }
+            if (conn.responseCode in 200..299) {
+                playAudioBytes(context, conn.inputStream.readBytes(), onStart, onDone)
+            }
+        } catch (_: Exception) {}
     }
 
     fun fetchAvailableVoices(context: Context, callback: (Boolean, String) -> Unit) {
@@ -140,8 +137,7 @@ object SaahinVoiceEngine {
                 for (i in 0 until arr.length()) {
                     val v = arr.getJSONObject(i)
                     val cat = v.optString("category", "")
-                    val labels = v.optJSONObject("labels")
-                    val gender = labels?.optString("gender", "") ?: ""
+                    val gender = v.optJSONObject("labels")?.optString("gender", "") ?: ""
                     if ((cat == "premade" || cat == "cloned") && gender.equals("female", true)) {
                         return v.getString("voice_id")
                     }
@@ -172,11 +168,7 @@ object SaahinVoiceEngine {
         }
         OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
         val code = conn.responseCode
-        return if (code in 200..299) {
-            Pair(code, conn.inputStream.readBytes())
-        } else {
-            Pair(code, conn.errorStream?.readBytes())
-        }
+        return if (code in 200..299) Pair(code, conn.inputStream.readBytes()) else Pair(code, conn.errorStream?.readBytes())
     }
 
     fun cloneVoiceOnElevenLabs(context: Context, voiceName: String, audioFile: File, callback: (Boolean, String) -> Unit) {
@@ -245,20 +237,9 @@ object SaahinVoiceEngine {
         val preset = prefs.getString("voice_preset", "el_alice") ?: "el_alice"
         val voiceId = resolveVoiceId(preset)
 
-        if (preset.startsWith("local_") || voiceId.isEmpty()) {
-            stopSpeaking(tts)
-            applyLocalTts(tts, preset)
-            onStart?.invoke()
-            tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_local")
-            return
-        }
-
         if (elKey.isEmpty()) {
-            if (isTest) showToast(context, "ElevenLabs API Key khali hai! Local voice chal rahi hai.")
-            stopSpeaking(tts)
-            applyLocalTts(tts, "local_hi_1")
-            onStart?.invoke()
-            tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_local")
+            if (isTest) showToast(context, "ElevenLabs API Key khali hai! Pehle Settings mein sk_... key save karein.")
+            thread { playCloudNeuralFallback(context, clean, onStart, onDone) }
             return
         }
 
@@ -266,55 +247,29 @@ object SaahinVoiceEngine {
             try {
                 var (code, bytes) = requestElevenTtsAudio(elKey, voiceId, clean)
 
-                // If chosen voice returns 402 (Library voice blocked on free tier), auto-switch to first working Premade Female voice in user's account
-                if (code == 402) {
+                if (code == 402 || code == 400 || code == 404) {
                     val fallbackFreeId = findFirstWorkingPremadeId(elKey)
                     if (fallbackFreeId != null && fallbackFreeId != voiceId) {
                         val retry = requestElevenTtsAudio(elKey, fallbackFreeId, clean)
                         code = retry.first
                         bytes = retry.second
-                        if (code in 200..299 && isTest) {
-                            showToast(context, "Library voice Free key par block thi, isliye ElevenLabs Free Female voice chala di hai!")
-                        }
                     }
                 }
 
                 if (code in 200..299 && bytes != null) {
-                    val tempMp3 = File(context.cacheDir, "saahin_el_${System.currentTimeMillis()}.mp3")
-                    context.cacheDir.listFiles()?.filter { it.name.startsWith("saahin_el_") }?.forEach { it.delete() }
-                    FileOutputStream(tempMp3).use { it.write(bytes) }
-                    mainHandler.post {
-                        stopSpeaking(tts)
-                        val mp = MediaPlayer().apply {
-                            setDataSource(tempMp3.absolutePath)
-                            setOnPreparedListener { onStart?.invoke(); start() }
-                            setOnCompletionListener { it.release(); activePlayer = null; onDone?.invoke() }
-                            prepareAsync()
-                        }
-                        activePlayer = mp
-                    }
+                    playAudioBytes(context, bytes, onStart, onDone)
                 } else {
                     val errStr = bytes?.toString(Charsets.UTF_8) ?: ""
                     val msg = try {
                         JSONObject(errStr).optJSONObject("detail")?.optString("message")
                             ?: JSONObject(errStr).optString("detail", "HTTP $code")
                     } catch (_: Exception) { "HTTP $code" }
-                    if (isTest) showToast(context, "ElevenLabs ($code): $msg")
-                    mainHandler.post {
-                        stopSpeaking(tts)
-                        applyLocalTts(tts, "local_hi_1")
-                        onStart?.invoke()
-                        tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_local")
-                    }
+                    if (isTest) showToast(context, "ElevenLabs Error ($code): $msg")
+                    playCloudNeuralFallback(context, clean, onStart, onDone)
                 }
             } catch (e: Exception) {
                 if (isTest) showToast(context, "Network Error: ${e.message}")
-                mainHandler.post {
-                    stopSpeaking(tts)
-                    applyLocalTts(tts, "local_hi_1")
-                    onStart?.invoke()
-                    tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_local")
-                }
+                playCloudNeuralFallback(context, clean, onStart, onDone)
             }
         }
     }
