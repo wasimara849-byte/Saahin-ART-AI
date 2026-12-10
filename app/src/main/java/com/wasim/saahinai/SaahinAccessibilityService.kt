@@ -133,7 +133,8 @@ class SaahinAccessibilityService : AccessibilityService() {
         }, 650)
     }
 
-    fun startAutomation(target: String = "") {
+    fun startAutomation(action: String = "", query: String = "", skipSearchStep: Boolean = false) {
+        val target = query.ifBlank { action }
         if (target.isNotBlank()) {
             tapNodeByText(target)
         }
