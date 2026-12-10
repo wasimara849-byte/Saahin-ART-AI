@@ -177,7 +177,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun testCurrentVoice() {
             runOnUiThread {
-                SaahinVoiceEngine.speak(this@MainActivity, tts, "Meri voice kaisi hai Aasim?", isTest = true)
+                SaahinVoiceEngine.speak(this@MainActivity, tts, "Meri voice kaisi hai Aasim, Kasai, Iffat, Baban, Aatif, Motaki, Afifaah?", isTest = true)
             }
         }
 
