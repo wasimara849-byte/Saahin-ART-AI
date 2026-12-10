@@ -322,18 +322,17 @@ function initApp() {
 function populateVoiceDropdown() {
   const sel = document.getElementById('voicePresetSelect');
   if (!sel) return;
-  const current = localStorage.getItem('saahin_voice_preset') || 'el_aria';
+  const current = localStorage.getItem('saahin_voice_preset') || 'el_alice';
   sel.innerHTML = `
-    <option value="el_aria">1. Aria Express (Free Key - Hindi/Eng Female)</option>
-    <option value="el_sarah">2. Sarah Soft (Free Key - Sweet Hindi/Eng)</option>
-    <option value="el_alice">3. Alice Clear (Free Key - Crisp Female)</option>
-    <option value="el_matilda">4. Matilda Warm (Free Key - Natural Female)</option>
-    <option value="el_rachel">5. Rachel Classic (Free Key - 11Labs Original)</option>
-    <option value="local_hi">6. Local Hindi Female (Offline)</option>
-    <option value="local_en">7. Local English-India Female (Offline)</option>
-    <option value="el_tara">8. Tara (Paid 11Labs Plan Only)</option>
-    <option value="el_nishi">9. Nishi (Paid 11Labs Plan Only)</option>
-    <option value="el_monika">10. Monika Sogam (Paid 11Labs Plan Only)</option>
+    <option value="el_alice">1. Alice (ElevenLabs Default Hindi/Eng Female)</option>
+    <option value="el_matilda">2. Matilda (ElevenLabs Warm Hindi/Eng)</option>
+    <option value="el_jessica">3. Jessica (ElevenLabs Expressive Female)</option>
+    <option value="el_lily">4. Lily (ElevenLabs Sweet Female)</option>
+    <option value="el_laura">5. Laura (ElevenLabs Energetic Female)</option>
+    <option value="local_hi_1">6. Local Hindi Voice 1 (Natural Female)</option>
+    <option value="local_hi_2">7. Local Hindi Voice 2 (Sweet High-Pitch)</option>
+    <option value="local_en_1">8. Local English-India Voice 1 (Clear)</option>
+    <option value="local_en_2">9. Local English-India Voice 2 (Deep)</option>
   `;
   clonedVoices.forEach((cv, i) => {
     const opt = document.createElement('option');
@@ -342,7 +341,7 @@ function populateVoiceDropdown() {
     sel.appendChild(opt);
   });
   sel.value = current;
-  if (!sel.value) sel.value = 'el_aria';
+  if (!sel.value) sel.value = 'el_alice';
 }
 
 function syncToAndroid() {
@@ -350,7 +349,7 @@ function syncToAndroid() {
   const apiKey = localStorage.getItem('saahin_api_key') || '';
   const elevenKey = localStorage.getItem('saahin_eleven_key') || '';
   const userInfo = localStorage.getItem('saahin_user_info') || 'Name: Aasim';
-  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'el_aria';
+  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'el_alice';
   const appLang = localStorage.getItem('saahin_lang') || 'hi-IN';
   AndroidBridge.syncSettings(apiKey, userInfo, JSON.stringify(allowedApps), elevenKey, '', voicePreset, appLang);
 }
