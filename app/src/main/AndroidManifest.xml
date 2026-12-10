@@ -75,5 +75,10 @@
             </intent-filter>
         </receiver>
 
+            <service
+            android:name=".SaahinBackgroundService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
     </application>
 </manifest>

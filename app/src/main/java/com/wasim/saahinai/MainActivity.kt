@@ -622,6 +622,84 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
 
+
+        @JavascriptInterface
+        fun verifyLiveSpeakerVoice() {
+            kotlin.concurrent.thread {
+                val sampleRate = 16000
+                val bufSize = android.media.AudioRecord.getMinBufferSize(
+                    sampleRate,
+                    android.media.AudioFormat.CHANNEL_IN_MONO,
+                    android.media.AudioFormat.ENCODING_PCM_16BIT
+                ).coerceAtLeast(2048)
+                var rec: android.media.AudioRecord? = null
+                try {
+                    rec = android.media.AudioRecord(
+                        android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                        sampleRate,
+                        android.media.AudioFormat.CHANNEL_IN_MONO,
+                        android.media.AudioFormat.ENCODING_PCM_16BIT,
+                        bufSize
+                    )
+                    rec.startRecording()
+                    val buf = ShortArray(bufSize / 2)
+                    var zcTotal = 0L
+                    var rmsTotal = 0.0
+                    var frames = 0
+                    val end = System.currentTimeMillis() + 3500L
+                    while (System.currentTimeMillis() < end) {
+                        val r = rec.read(buf, 0, buf.size)
+                        if (r > 1) {
+                            var sq = 0.0
+                            var zc = 0
+                            for (i in 1 until r) {
+                                sq += buf[i].toDouble() * buf[i].toDouble()
+                                if ((buf[i - 1] >= 0 && buf[i] < 0) || (buf[i - 1] < 0 && buf[i] >= 0)) zc++
+                            }
+                            val rms = kotlin.math.sqrt(sq / r)
+                            if (rms > 300.0) {
+                                rmsTotal += rms
+                                zcTotal += zc
+                                frames++
+                            }
+                        }
+                    }
+                    try { rec.stop(); rec.release() } catch (_: Exception) {}
+                    val prefs = getSharedPreferences("SaahinPrefs", android.content.Context.MODE_PRIVATE)
+                    val enrolled = prefs.getBoolean("voice_bio_enabled", false)
+                    if (!enrolled) {
+                        runOnUiThread { runJs("onVoiceVerifyResult('NOT_ENROLLED')") }
+                    } else if (frames < 4) {
+                        runOnUiThread { runJs("onVoiceVerifyResult('NO_SOUND')") }
+                    } else {
+                        val isAasim = SaahinBiometricGuard.isAasimVoice(
+                            this@MainActivity,
+                            (zcTotal.toDouble() / frames).toFloat(),
+                            (rmsTotal / frames).toFloat()
+                        )
+                        val res = if (isAasim) "AASIM" else "STRANGER"
+                        runOnUiThread { runJs("onVoiceVerifyResult('$res')") }
+                    }
+                } catch (_: Exception) {
+                    try { rec?.release() } catch (_: Exception) {}
+                    runOnUiThread { runJs("onVoiceVerifyResult('ERROR')") }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun openVideoEditorPicker(prompt: String) {
+            runOnUiThread {
+                getSharedPreferences("SaahinPrefs", android.content.Context.MODE_PRIVATE)
+                    .edit().putString("pending_video_prompt", prompt).apply()
+                val intent = android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).apply {
+                    type = "video/*"
+                    addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                }
+                startActivityForResult(android.content.Intent.createChooser(intent, "Edit karne ke liye Video chunein"), 9091)
+            }
+        }
+
         @JavascriptInterface
         fun enrollAasimVoicePrint() {
             SaahinBiometricGuard.enrollVoicePrint(
@@ -640,11 +718,29 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         @JavascriptInterface
         fun openAntiTheftAdmin() {
-            val comp = ComponentName(this@MainActivity, SaahinDeviceAdminReceiver::class.java)
-            val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-                putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, comp as Parcelable)
-                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "3 galat password par Saahin Anti-Theft Siren & Dual-Camera Capture ke liye Activate karein.")
+            runOnUiThread {
+                try {
+                    val comp = android.content.ComponentName(this@MainActivity, AntiTheftAdminReceiver::class.java)
+                    val dpm = getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
+                    if (!dpm.isAdminActive(comp)) {
+                        val intent = android.content.Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                            putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, comp)
+                            putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Saahin AI Anti-Theft Protection ke liye Device Admin ON karein.")
+                        }
+                        startActivity(intent)
+                    } else {
+                        val prefs = getSharedPreferences("SaahinPrefs", android.content.Context.MODE_PRIVATE)
+                        val cur = prefs.getBoolean("anti_theft_enabled", true)
+                        prefs.edit().putBoolean("anti_theft_enabled", !cur).apply()
+                        val st = if (!cur) "ON" else "OFF"
+                        Toast.makeText(this@MainActivity, "Anti-Theft Protection ab $st hai", Toast.LENGTH_SHORT).show()
+                        runJs("if(typeof refreshStatusBadges==='function') refreshStatusBadges();")
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "Anti-Theft error: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
             }
+        }
             startActivity(intent)
         }
 

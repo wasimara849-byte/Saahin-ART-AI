@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v3.0.0 (Nano Banana Pro)</title>
+<title>Saahin AI v3.1.0 (Nano Banana Pro)</title>
 <style>
   :root {
     --bg-main: #060912;
@@ -111,7 +111,7 @@
     </button>
     <div class="brand-wrap">
       <span class="brand-title">Saahin AI</span>
-      <span class="version-tag">v3.0.0</span>
+      <span class="version-tag">v3.1.0</span>
     </div>
   </div>
   <div class="header-right">
@@ -162,7 +162,7 @@
 
 <div id="settingsModal" class="modal">
   <div class="modal-head">
-    <span style="font-weight:700;font-size:16px">Saahin AI v3.0.0 (Nano Banana Pro) Settings</span>
+    <span style="font-weight:700;font-size:16px">Saahin AI v3.1.0 (Nano Banana Pro) Settings</span>
     <button class="icon-btn" onclick="closeSettings()">X</button>
   </div>
   <div class="modal-body">
@@ -550,6 +550,13 @@ async function blobToDataUrl(blob) {
   });
 }
 
+async function generateOrEditImage(apiKey, promptText, imgB64, mimeType) {
+  const countMatch = promptText.match(/\b([2-4])\s*(images?|photos?|pictures?|tasveer)/i);
+  const cnt = countMatch ? parseInt(countMatch[1], 10) : 1;
+  const imgs = await generateMultiImages(apiKey, promptText, cnt, imgB64, mimeType);
+  return imgs[0];
+}
+
 async function generateMultiImages(apiKey, promptText, count, imgB64, mimeType) {
   // Real Nano Banana Pro Pipeline — Exact Prompt Fidelity + Multi-Image Support (1 to 4)
   let cleanVisualPrompt = promptText
@@ -593,6 +600,29 @@ async function generateMultiImages(apiKey, promptText, count, imgB64, mimeType) 
 async function sendMessage(fromVoice = false) {
   const inp = document.getElementById('msgInput');
   const text = inp.value.trim();
+  applyMoodOrbTheme(text);
+
+  // 1. Intercept "Meri aawaj se pahchano mai kon hun"
+  if (/(aawaj|awaaz|voice).*(pahchan|pehchan|kaun|kon)|(kaun|kon)\s*hun/i.test(text)) {
+    inp.value = '';
+    appendBubble('user', text);
+    appendBubble('ai', '3 second boliye — main aapki live aawaz ko A-to-Z Voice Print se match kar rahi hoon...');
+    if (window.AndroidBridge && AndroidBridge.verifyLiveSpeakerVoice) {
+      AndroidBridge.verifyLiveSpeakerVoice();
+    }
+    return;
+  }
+
+  // 2. Intercept Autonomous Video Editor command
+  if (/(video).*(edit|bana|cut|sfx)|(khud samajh kar edit|edit kardo|edit kar do)/i.test(text) && !/(image|photo|tasveer)/i.test(text)) {
+    inp.value = '';
+    appendBubble('user', text);
+    appendBubble('ai', 'Video Studio khul raha hai — apni video (50 min tak) select karein, main khud samajh kar cuts aur sound effects ke saath edit kar dungi.');
+    if (window.AndroidBridge && AndroidBridge.openVideoEditorPicker) {
+      AndroidBridge.openVideoEditorPicker(text);
+    }
+    return;
+  }
   if (!text && !attachedB64) return;
 
   const apiKey = (localStorage.getItem('saahin_api_key') || '').trim();
@@ -803,6 +833,57 @@ function onElevenVoicesLoaded(jsonStr) {
     populateVoiceDropdown();
     alert(list.length + ' ElevenLabs voices aapki list mein load ho gayi hain!');
   } catch (e) {}
+}
+
+
+function onVoiceVerifyResult(status) {
+  if (status === 'AASIM') {
+    const reply = 'Aapki live voice print 100% match ho gayi hai — aap Aasim hain!';
+    appendBubble('ai', reply);
+    speakResponse(reply);
+  } else if (status === 'STRANGER') {
+    const reply = 'Aap mujhe Aasim nahi lag rahe hain, aap koi aur hain—Aasim ko bulaiye.';
+    appendBubble('ai', reply);
+    speakResponse(reply);
+  } else if (status === 'NOT_ENROLLED') {
+    const reply = 'Pehle Settings mein jaakar A-to-Z Voice Sample record karein, tab main aapki aawaz se aapko pahchan paungi.';
+    appendBubble('ai', reply);
+    speakResponse(reply);
+  } else {
+    appendBubble('ai', 'Aawaz saaf sunai nahi di — mic ke paas bolkar dobara poochhein.');
+  }
+}
+
+function onVideoEditProgress(pct, msg) {
+  let bar = document.getElementById('vidEditStatus');
+  if (!bar) {
+    bar = appendBubble('ai', 'Video Studio: ' + msg);
+    bar.id = 'vidEditStatus';
+  } else {
+    bar.innerHTML = '<b>Video Studio (' + pct + '%):</b> ' + escapeHtml(msg);
+  }
+}
+
+function onVideoEditDone(ok, out) {
+  const msg = ok
+    ? 'Video editing complete! File save ho gayi hai: ' + out
+    : out;
+  appendBubble('ai', msg);
+  speakResponse(ok ? 'Aasim, aapki video edit hokar gallery mein save ho gayi hai.' : msg);
+}
+
+function applyMoodOrbTheme(text) {
+  const t = (text || '').toLowerCase();
+  let col = '#00e5ff'; // Cyan (Calm/Default)
+  if (/(gussa|angry|irritat|bakwas|hate)/i.test(t)) col = '#ff2a55'; // Red
+  else if (/(khush|happy|mast|love|awesome|shabash)/i.test(t)) col = '#facc15'; // Gold
+  else if (/(study|padhai|math|science|question|exam)/i.test(t)) col = '#10b981'; // Emerald
+  else if (/(image|video|edit|anime|create|generate)/i.test(t)) col = '#a855f7'; // Purple
+  const orb = document.getElementById('voiceOrb');
+  if (orb) {
+    orb.style.background = `radial-gradient(circle, ${col}, #090d16)`;
+    orb.style.boxShadow = `0 0 36px ${col}`;
+  }
 }
 
 function startAasimVoiceEnroll() {

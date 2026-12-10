@@ -5,7 +5,10 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -16,6 +19,8 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
 import java.util.Locale
+import kotlin.concurrent.thread
+import kotlin.math.sqrt
 
 class SaahinWakeService : Service() {
 
@@ -30,7 +35,7 @@ class SaahinWakeService : Service() {
         createNotificationChannel()
         val notif = NotificationCompat.Builder(this, "saahin_wake_ch")
             .setContentTitle("Saahin AI Active")
-            .setContentText("Silent 'Hey Saahin' & Hands-Free Guard listening...")
+            .setContentText("Silent 'Hey Saahin' & Mood Orb ready...")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
             .build()
@@ -64,7 +69,7 @@ class SaahinWakeService : Service() {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
                     isListening = true
-                    handler.postDelayed({ muteRecognizerBeeps(false) }, 350)
+                    handler.postDelayed({ muteRecognizerBeeps(false) }, 300)
                 }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
@@ -75,7 +80,7 @@ class SaahinWakeService : Service() {
                 }
                 override fun onError(error: Int) {
                     isListening = false
-                    scheduleRestart(700)
+                    scheduleRestart(600)
                 }
                 override fun onResults(results: Bundle?) {
                     isListening = false
@@ -84,7 +89,7 @@ class SaahinWakeService : Service() {
                     if (spoken.isNotEmpty()) {
                         handleSpokenPhrase(spoken)
                     }
-                    scheduleRestart(350)
+                    scheduleRestart(300)
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -105,13 +110,24 @@ class SaahinWakeService : Service() {
             }
             speechRecognizer?.startListening(intent)
         } catch (_: Exception) {
-            scheduleRestart(1200)
+            scheduleRestart(1000)
         }
     }
 
     private fun scheduleRestart(delayMs: Long) {
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({ startSilentListening() }, delayMs)
+    }
+
+    private fun detectMoodColor(text: String): String {
+        val t = text.lowercase()
+        return when {
+            t.contains("gussa") || t.contains("angry") || t.contains("alert") || t.contains("danger") -> "#FF2A55" // Crimson Red
+            t.contains("khush") || t.contains("happy") || t.contains("mast") || t.contains("awesome") -> "#FACC15" // Gold
+            t.contains("padhai") || t.contains("study") || t.contains("math") || t.contains("exam") -> "#10B981" // Emerald
+            t.contains("edit") || t.contains("image") || t.contains("anime") || t.contains("video") -> "#A855F7" // Purple
+            else -> "#00E5FF" // Default Cyan
+        }
     }
 
     private fun handleSpokenPhrase(raw: String) {
@@ -121,9 +137,27 @@ class SaahinWakeService : Service() {
 
         if (hasWakeWord) {
             val cleanedCmd = raw.replace(Regex("(?i)(hey\\s*)?(saahin|sahin|शाहीन)[,\\s]*"), "").trim()
+            val moodHex = detectMoodColor(cleanedCmd)
+
+            // 1. Trigger floating Cyan/Mood Ball overlay via SaahinBackgroundService
+            try {
+                val orbIntent = Intent(this, SaahinBackgroundService::class.java).apply {
+                    action = "SHOW_MOOD_ORB"
+                    putExtra("ORB_COLOR", moodHex)
+                    putExtra("WAKE_CMD", cleanedCmd)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(orbIntent)
+                } else {
+                    startService(orbIntent)
+                }
+            } catch (_: Exception) {}
+
+            // 2. Also send command to MainActivity UI
             val launch = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra("WAKE_COMMAND", cleanedCmd)
+                putExtra("MOOD_COLOR", moodHex)
             }
             startActivity(launch)
         }
