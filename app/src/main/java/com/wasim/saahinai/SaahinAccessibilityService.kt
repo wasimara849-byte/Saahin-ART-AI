@@ -133,11 +133,52 @@ class SaahinAccessibilityService : AccessibilityService() {
         }, 650)
     }
 
-    fun startAutomation(action: String = "", query: String = "", skipSearchStep: Boolean = false) {
+    fun startAutomation(
+        action: String = "",
+        query: String = "",
+        skipSearchStep: Boolean = false,
+        postActions: List<String> = emptyList()
+    ) {
         val target = query.ifBlank { action }
         if (target.isNotBlank()) {
             tapNodeByText(target)
         }
+    }
+
+    fun startAutomation(
+        action: String,
+        query: String,
+        commentText: String,
+        skipSearchStep: Boolean = false,
+        postActions: List<String> = emptyList()
+    ) {
+        val target = query.ifBlank { commentText.ifBlank { action } }
+        if (target.isNotBlank()) {
+            tapNodeByText(target)
+        }
+    }
+
+    fun clickByText(query: String): Boolean {
+        return tapNodeByText(query)
+    }
+
+    fun readFullScreenText(): String {
+        val root = rootInActiveWindow ?: return ""
+        val sb = StringBuilder()
+        fun traverse(node: AccessibilityNodeInfo?) {
+            if (node == null) return
+            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                sb.append(it).append(" ")
+            }
+            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                sb.append(it).append(" ")
+            }
+            for (i in 0 until node.childCount) {
+                traverse(node.getChild(i))
+            }
+        }
+        traverse(root)
+        return sb.toString().trim()
     }
 
     fun performScreenCommand(command: String, arg: String = "") {
