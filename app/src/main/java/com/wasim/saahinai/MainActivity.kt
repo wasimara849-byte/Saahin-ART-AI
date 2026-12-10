@@ -142,7 +142,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            SaahinVoiceEngine.applyVoice(this, tts)
+            SaahinVoiceEngine.applyFallbackTts(tts)
         }
     }
 
@@ -159,8 +159,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .replace(Regex("\\[ACTION:.*?\\]"), "")
             .replace("*", "")
             .trim()
-        SaahinVoiceEngine.applyVoice(this, tts)
-        tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_tts")
+        SaahinVoiceEngine.applyFallbackTts(tts)
+        SaahinVoiceEngine.speak(this, tts, clean)
     }
 
     private fun runJs(script: String) {
@@ -171,13 +171,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun setVoicePreset(preset: String) {
             getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE).edit().putString("voice_preset", preset).apply()
-            runOnUiThread { SaahinVoiceEngine.applyVoice(this@MainActivity, tts) }
+            runOnUiThread { SaahinVoiceEngine.applyFallbackTts(tts) }
         }
 
         @JavascriptInterface
         fun testCurrentVoice() {
             runOnUiThread {
-                speakText("Assalam-o-Alaikum Aasim! Meri nayi voice ab set ho gayi hai. Bataiye main aapki kya madad karun?")
+                SaahinVoiceEngine.speak(this@MainActivity, tts, "Assalam-o-Alaikum Aasim. Meri ElevenLabs voice ab active hai. Bataiye main aapki kya madad karun?")
             }
         }
 
@@ -192,7 +192,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 .putString("voice_preset", voicePreset)
                 .putString("app_lang", appLang)
                 .apply()
-            runOnUiThread { SaahinVoiceEngine.applyVoice(this@MainActivity, tts) }
+            runOnUiThread { SaahinVoiceEngine.applyFallbackTts(tts) }
         }
 
         @JavascriptInterface

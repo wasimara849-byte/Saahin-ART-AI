@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v1.7.0</title>
+<title>Saahin AI v1.8.0</title>
 <style>
   :root {
     --bg-main: #060912;
-    --bg-card: rgba(16, 23, 41, 0.88);
+    --bg-card: rgba(16, 23, 41, 0.90);
     --bg-drawer: #0b1020;
     --text-main: #f1f5f9;
     --text-muted: #94a3b8;
@@ -16,23 +16,23 @@
     --accent-glow: rgba(0, 229, 255, 0.45);
     --border-col: rgba(255, 255, 255, 0.12);
   }
-  body.theme-white { --bg-main: #f8fafc; --bg-card: rgba(255,255,255,0.94); --bg-drawer: #ffffff; --text-main: #0f172a; --text-muted: #475569; --accent: #0284c7; --accent-soft: rgba(2,132,199,0.12); --accent-glow: rgba(2,132,199,0.35); --border-col: rgba(15,23,42,0.14); }
-  body.theme-emerald { --bg-main: #04130e; --bg-card: rgba(10,34,26,0.88); --bg-drawer: #071c15; --accent: #10b981; --accent-soft: rgba(16,185,129,0.15); --accent-glow: rgba(16,185,129,0.45); }
-  body.theme-purple { --bg-main: #0d071a; --bg-card: rgba(26,15,48,0.88); --bg-drawer: #130b24; --accent: #a855f7; --accent-soft: rgba(168,85,247,0.15); --accent-glow: rgba(168,85,247,0.45); }
-  body.theme-rose { --bg-main: #17060d; --bg-card: rgba(43,12,25,0.88); --bg-drawer: #210913; --accent: #f43f5e; --accent-soft: rgba(244,63,94,0.15); --accent-glow: rgba(244,63,94,0.45); }
-  body.theme-amber { --bg-main: #160e04; --bg-card: rgba(41,27,9,0.88); --bg-drawer: #1f1406; --accent: #f59e0b; --accent-soft: rgba(245,158,11,0.15); --accent-glow: rgba(245,158,11,0.45); }
-  body.theme-indigo { --bg-main: #070a1c; --bg-card: rgba(16,22,54,0.88); --bg-drawer: #0b0f29; --accent: #6366f1; --accent-soft: rgba(99,102,241,0.15); --accent-glow: rgba(99,102,241,0.45); }
-  body.theme-crimson { --bg-main: #160505; --bg-card: rgba(41,10,10,0.88); --bg-drawer: #210707; --accent: #ef4444; --accent-soft: rgba(239,68,68,0.15); --accent-glow: rgba(239,68,68,0.45); }
-  body.theme-teal { --bg-main: #041416; --bg-card: rgba(9,36,40,0.88); --bg-drawer: #071e21; --accent: #14b8a6; --accent-soft: rgba(20,184,166,0.15); --accent-glow: rgba(20,184,166,0.45); }
-  body.theme-gold { --bg-main: #121006; --bg-card: rgba(33,29,12,0.88); --bg-drawer: #1a1709; --accent: #eab308; --accent-soft: rgba(234,179,8,0.15); --accent-glow: rgba(234,179,8,0.45); }
+  body.theme-white { --bg-main: #f8fafc; --bg-card: rgba(255,255,255,0.95); --bg-drawer: #ffffff; --text-main: #0f172a; --text-muted: #475569; --accent: #0284c7; --accent-soft: rgba(2,132,199,0.12); --accent-glow: rgba(2,132,199,0.35); --border-col: rgba(15,23,42,0.14); }
+  body.theme-emerald { --bg-main: #04130e; --bg-card: rgba(10,34,26,0.90); --bg-drawer: #071c15; --accent: #10b981; --accent-soft: rgba(16,185,129,0.15); --accent-glow: rgba(16,185,129,0.45); }
+  body.theme-purple { --bg-main: #0d071a; --bg-card: rgba(26,15,48,0.90); --bg-drawer: #130b24; --accent: #a855f7; --accent-soft: rgba(168,85,247,0.15); --accent-glow: rgba(168,85,247,0.45); }
+  body.theme-rose { --bg-main: #17060d; --bg-card: rgba(43,12,25,0.90); --bg-drawer: #210913; --accent: #f43f5e; --accent-soft: rgba(244,63,94,0.15); --accent-glow: rgba(244,63,94,0.45); }
+  body.theme-amber { --bg-main: #160e04; --bg-card: rgba(41,27,9,0.90); --bg-drawer: #1f1406; --accent: #f59e0b; --accent-soft: rgba(245,158,11,0.15); --accent-glow: rgba(245,158,11,0.45); }
+  body.theme-indigo { --bg-main: #070a1c; --bg-card: rgba(16,22,54,0.90); --bg-drawer: #0b0f29; --accent: #6366f1; --accent-soft: rgba(99,102,241,0.15); --accent-glow: rgba(99,102,241,0.45); }
+  body.theme-crimson { --bg-main: #160505; --bg-card: rgba(41,10,10,0.90); --bg-drawer: #210707; --accent: #ef4444; --accent-soft: rgba(239,68,68,0.15); --accent-glow: rgba(239,68,68,0.45); }
+  body.theme-teal { --bg-main: #041416; --bg-card: rgba(9,36,40,0.90); --bg-drawer: #071e21; --accent: #14b8a6; --accent-soft: rgba(20,184,166,0.15); --accent-glow: rgba(20,184,166,0.45); }
+  body.theme-gold { --bg-main: #121006; --bg-card: rgba(33,29,12,0.90); --bg-drawer: #1a1709; --accent: #eab308; --accent-soft: rgba(234,179,8,0.15); --accent-glow: rgba(234,179,8,0.45); }
 
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { background: var(--bg-main); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; transition: background 0.3s, color 0.3s; }
+  body { background: var(--bg-main); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
   .ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
-  .header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--bg-card); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border-col); z-index: 20; }
+  .header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--bg-card); border-bottom: 1px solid var(--border-col); z-index: 20; }
   .header-left { display: flex; align-items: center; gap: 10px; }
-  .menu-btn, .icon-btn { background: var(--accent-soft); border: 1px solid var(--border-col); color: var(--text-main); width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; }
+  .menu-btn, .icon-btn { background: var(--accent-soft); border: 1px solid var(--border-col); color: var(--text-main); width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; font-weight: 700; }
   .brand-wrap { display: flex; align-items: center; gap: 8px; }
   .brand-title { font-size: 17px; font-weight: 700; letter-spacing: 0.4px; }
   .version-tag { font-size: 10px; background: var(--accent-soft); color: var(--accent); padding: 2px 7px; border-radius: 99px; font-weight: 700; }
@@ -40,17 +40,17 @@
   .wake-pill { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; border: 1px solid var(--border-col); background: rgba(128,128,128,0.12); color: var(--text-muted); cursor: pointer; }
   .wake-pill.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
 
-  .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 40; display: none; backdrop-filter: blur(4px); }
+  .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 40; display: none; }
   .sidebar { position: fixed; top: 0; left: -290px; width: 280px; height: 100%; background: var(--bg-drawer); border-right: 1px solid var(--border-col); z-index: 50; display: flex; flex-direction: column; transition: left 0.25s ease; padding: 18px; }
   .sidebar.open { left: 0; }
-  .new-chat-btn { width: 100%; padding: 12px; border-radius: 12px; background: var(--accent); color: #000; font-weight: 700; border: none; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; margin-bottom: 16px; }
+  .new-chat-btn { width: 100%; padding: 12px; border-radius: 12px; background: var(--accent); color: #000; font-weight: 700; border: none; cursor: pointer; margin-bottom: 14px; }
   .chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
   .chat-item { padding: 11px 12px; border-radius: 10px; background: rgba(128,128,128,0.08); border: 1px solid transparent; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 13px; }
   .chat-item.active { border-color: var(--accent); background: var(--accent-soft); }
   .chat-item-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .del-chat { background: none; border: none; color: #f43f5e; padding: 4px; cursor: pointer; }
+  .del-chat { background: none; border: none; color: #f43f5e; padding: 4px; cursor: pointer; font-weight: 700; }
 
-  .chat-box { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
+  .chat-box { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 14px; }
   .msg { max-width: 86%; padding: 12px 15px; border-radius: 18px; font-size: 14.5px; line-height: 1.55; word-wrap: break-word; }
   .msg.user { align-self: flex-end; background: var(--accent); color: #000; font-weight: 500; border-bottom-right-radius: 4px; }
   .msg.ai { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border-col); border-bottom-left-radius: 4px; }
@@ -66,23 +66,21 @@
   .preview-bar { display: none; padding: 8px 14px; background: var(--bg-card); border-top: 1px solid var(--border-col); align-items: center; gap: 10px; }
   .preview-bar img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
 
-  .input-bar { width: 100%; padding: 10px 12px 14px; background: var(--bg-card); backdrop-filter: blur(18px); border-top: 1px solid var(--border-col); display: flex; align-items: flex-end; gap: 12px; }
+  .input-bar { width: 100%; padding: 10px 12px 14px; background: var(--bg-card); border-top: 1px solid var(--border-col); display: flex; align-items: flex-end; gap: 12px; }
   .input-pill { flex: 1; min-width: 0; display: flex; align-items: flex-end; background: rgba(128,128,128,0.11); border: 1px solid var(--border-col); border-radius: 22px; padding: 5px 6px 5px 8px; gap: 6px; }
-  .input-pill:focus-within { border-color: var(--accent); box-shadow: 0 0 12px var(--accent-soft); }
   .attach-btn { background: rgba(128,128,128,0.16); border: none; color: var(--text-main); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .attach-btn:active { background: var(--accent); color: #000; }
   .text-input { flex: 1; min-width: 0; background: transparent; border: none; color: var(--text-main); padding: 5px 2px; font-size: 13.5px; line-height: 1.4; outline: none; resize: none; max-height: 115px; overflow-y: auto; }
   .send-btn { background: var(--accent); border: none; color: #000; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .cyan-ball { width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #a5f3fc, #00bcd4); border: none; box-shadow: 0 0 18px var(--accent-glow); color: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: transform 0.2s; }
+  .cyan-ball { width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #a5f3fc, #00bcd4); border: none; box-shadow: 0 0 18px var(--accent-glow); color: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
   .cyan-ball.listening { animation: pulseOrb 1s infinite alternate; background: radial-gradient(circle at 30% 30%, #fda4af, #f43f5e); color: #fff; }
   @keyframes pulseOrb { from { transform: scale(1); } to { transform: scale(1.14); } }
 
   .modal { position: fixed; inset: 0; background: var(--bg-main); z-index: 60; display: none; flex-direction: column; }
   .modal.open { display: flex; }
   .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; background: var(--bg-card); border-bottom: 1px solid var(--border-col); }
-  .modal-body { flex: 1; overflow-y: auto; padding: 20px 16px 34px; display: flex; flex-direction: column; gap: 22px; }
+  .modal-body { flex: 1; overflow-y: auto; padding: 20px 16px 36px; display: flex; flex-direction: column; gap: 22px; }
   .pro-card { background: var(--bg-card); border: 1px solid var(--border-col); border-radius: 18px; padding: 18px 16px; display: flex; flex-direction: column; gap: 15px; }
-  .card-title { font-size: 12.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 2px; }
+  .card-title { font-size: 12.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.7px; }
   .fade-line { height: 1px; width: 100%; background: linear-gradient(90deg, transparent, var(--border-col), transparent); margin: 4px 0; }
   .field-label { font-size: 12.5px; color: var(--text-muted); margin-bottom: 6px; display: block; font-weight: 500; }
   .pass-wrap { display: flex; align-items: center; background: rgba(128,128,128,0.09); border: 1px solid var(--border-col); border-radius: 12px; padding-right: 6px; }
@@ -95,6 +93,7 @@
   .theme-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
   .theme-swatch { padding: 10px 4px; border-radius: 10px; border: 1px solid var(--border-col); font-size: 11px; text-align: center; cursor: pointer; background: rgba(128,128,128,0.08); color: var(--text-main); }
   .app-perm-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 12px; background: rgba(128,128,128,0.06); border-radius: 10px; font-size: 13px; }
+  .feat-list { font-size: 12.5px; color: var(--text-muted); line-height: 1.65; max-height: 220px; overflow-y: auto; padding-right: 4px; }
 </style>
 </head>
 <body>
@@ -106,7 +105,7 @@
     </button>
     <div class="brand-wrap">
       <span class="brand-title">Saahin AI</span>
-      <span class="version-tag">v1.7.0</span>
+      <span class="version-tag">v1.8.0</span>
     </div>
   </div>
   <div class="header-right">
@@ -157,13 +156,13 @@
 
 <div id="settingsModal" class="modal">
   <div class="modal-head">
-    <span style="font-weight:700;font-size:16px">Saahin AI Settings</span>
+    <span style="font-weight:700;font-size:16px">Saahin AI v1.8.0 Settings</span>
     <button class="icon-btn" onclick="closeSettings()">X</button>
   </div>
   <div class="modal-body">
 
     <div class="pro-card">
-      <div class="card-title">1. API Key &amp; Personal Information</div>
+      <div class="card-title">1. API Keys &amp; Personal Profile</div>
       <div>
         <label class="field-label">Gemini API Key</label>
         <div class="pass-wrap">
@@ -175,17 +174,26 @@
       </div>
       <div class="fade-line"></div>
       <div>
+        <label class="field-label">ElevenLabs API Key (For 4 Ultra-Realistic Voices)</label>
+        <div class="pass-wrap">
+          <input type="password" id="elevenKeyInput" placeholder="Paste your sk_... ElevenLabs key">
+          <button type="button" class="eye-btn" onclick="togglePass('elevenKeyInput')">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="fade-line"></div>
+      <div>
         <label class="field-label">Preferred Language</label>
         <select id="langSelect">
           <option value="hi-IN">Hindi / Hinglish (India)</option>
           <option value="en-IN">English (India)</option>
           <option value="ur-PK">Urdu</option>
-          <option value="ta-IN">Tamil</option>
         </select>
       </div>
       <div class="fade-line"></div>
       <div>
-        <label class="field-label">Your Name &amp; Personal Notes</label>
+        <label class="field-label">Your Name &amp; Memory Notes</label>
         <textarea id="userInfoInput" class="std-inp" rows="2" placeholder="Name: Aasim..."></textarea>
       </div>
     </div>
@@ -193,11 +201,22 @@
     <div class="fade-line"></div>
 
     <div class="pro-card">
-      <div class="card-title">2. Voice Lock Recognition (Sirf Aapki Aawaz)</div>
-      <p style="font-size:12px;color:var(--text-muted);line-height:1.45">
-        Apni aawaz ka sample record karke Voice Lock ON karein taaki sensitive actions aur memory sirf aapki aawaz se khulein.
-      </p>
-      <div class="fade-line"></div>
+      <div class="card-title">2. ElevenLabs Female Voices (2 Old + 2 New)</div>
+      <div class="row-flex">
+        <select id="voicePresetSelect" onchange="onVoicePresetChange(this.value)" style="flex:1">
+          <option value="el_rachel">1. Rachel (Old Classic Warm Female)</option>
+          <option value="el_bella">2. Bella (Old Classic Soft Female)</option>
+          <option value="el_aria">3. Aria (New Expressive Hindi/English)</option>
+          <option value="el_charlotte">4. Charlotte (New Velvet Melodic Female)</option>
+        </select>
+        <button class="drawer-btn" style="width:auto;background:var(--accent);color:#000" onclick="testVoiceNow()">Test</button>
+      </div>
+    </div>
+
+    <div class="fade-line"></div>
+
+    <div class="pro-card">
+      <div class="card-title">3. Voice Lock Recognition (Sirf Aapki Aawaz)</div>
       <button class="drawer-btn" id="voiceEnrollBtn" onclick="toggleVoiceEnrollUI()">
         <span id="voiceEnrollLabel">Record My Voice Sample (5 Seconds)</span>
         <span style="color:var(--accent)">Record</span>
@@ -212,28 +231,7 @@
     <div class="fade-line"></div>
 
     <div class="pro-card">
-      <div class="card-title">3. Hindi-Compatible Female Voices</div>
-      <div class="row-flex">
-        <select id="voicePresetSelect" onchange="onVoicePresetChange(this.value)" style="flex:1">
-          <option value="hi_saahin">1. Saahin Hindi (Natural Clear Female)</option>
-          <option value="hi_mehnaz">2. Mehnaz Hindi (Soft Melodic Female)</option>
-          <option value="hi_noor">3. Noor Hindi (Sweet Expressive Female)</option>
-          <option value="hi_zoya">4. Zoya Hindi (Deep Warm Female)</option>
-          <option value="hi_kavya">5. Kavya Hindi (Bright Lively Female)</option>
-          <option value="hi_aanya">6. Aanya Hindi (Energetic Friendly Female)</option>
-          <option value="in_neerja">7. Neerja Indian English (Soft Female)</option>
-          <option value="in_priya">8. Priya Indian English (Sweet Female)</option>
-          <option value="ur_uzma">9. Uzma Urdu/Hindi (Gentle Female)</option>
-          <option value="hi_calm">10. Maya Hindi (Calm Soothing Female)</option>
-        </select>
-        <button class="drawer-btn" style="width:auto;background:var(--accent);color:#000" onclick="testVoiceNow()">Test</button>
-      </div>
-    </div>
-
-    <div class="fade-line"></div>
-
-    <div class="pro-card">
-      <div class="card-title">4. Permissions &amp; Security Controls</div>
+      <div class="card-title">4. Permissions &amp; Anti-Theft Controls</div>
       <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openAccessibilitySettings()">
         <span>Enable Screen Automation (YouTube / IG Controls)</span>
         <span style="color:var(--accent)">Open</span>
@@ -258,7 +256,16 @@
     <div class="fade-line"></div>
 
     <div class="pro-card">
-      <div class="card-title">5. App Themes</div>
+      <div class="card-title">5. 50 Active Features Directory</div>
+      <div class="feat-list">
+        1-4. ElevenLabs Voices (Rachel, Bella, Aria, Charlotte) | 5. Hands-free Hey Saahin Wake | 6. Air-Wave Proximity Sensor | 7. Side Floating Cyan Orb | 8. Voice-Print Biometric Lock | 9. Self-Defence Audio Recorder | 10. Volume Up/Down | 11. YouTube Search &amp; Auto-Play | 12. Auto-Like | 13. Auto-Subscribe/Follow | 14. Auto-Comment | 15. Auto-Share | 16. IG Reel Repost | 17-18. Auto Scroll Up/Down | 19. Active Screen Text Reader | 20. Click Any Screen Text | 21. Flashlight On/Off | 22. Battery Status | 23-25. Wi-Fi, Bluetooth &amp; Alarm Panels | 26. Instant Screenshot | 27-28. Back &amp; Home Navigation | 29. Open Any App | 30. 3-Wrong-Password Persistent Siren | 31. Anti-Theft Hindi Voice Warning | 32. Front + Back Dual Camera Capture | 33. App Access Manager | 34. Live Camera Vision | 35. Gallery Photo Q&amp;A | 36. AI Image Generator | 37. AI Photo Editor | 38. Direct Gallery Image Save | 39. Multi-Chat History | 40. 10 App Themes | 41. Direct Voice Calling | 42. Notification Reader | 43. Personal Memory Vault | 44. Calorie &amp; Protein Log | 45. Math &amp; Study Solver | 46. Hindi-English Translator | 47. Smart Clipboard Paste | 48. Offline Fast Commands | 49. Local Encrypted Key Vault | 50. Custom Creator Identity.
+      </div>
+    </div>
+
+    <div class="fade-line"></div>
+
+    <div class="pro-card">
+      <div class="card-title">6. App Themes</div>
       <div class="theme-grid">
         <div class="theme-swatch" onclick="applyTheme('default')">Cyan</div>
         <div class="theme-swatch" onclick="applyTheme('theme-white')">Light</div>
@@ -276,7 +283,7 @@
     <div class="fade-line"></div>
 
     <div class="pro-card">
-      <div class="card-title">6. Allowed Apps Control</div>
+      <div class="card-title">7. Allowed Apps Control</div>
       <div id="installedAppsList" style="display:flex;flex-direction:column;gap:10px;max-height:190px;overflow-y:auto"></div>
     </div>
 
@@ -310,10 +317,11 @@ function initApp() {
 function syncToAndroid() {
   if (!window.AndroidBridge) return;
   const apiKey = localStorage.getItem('saahin_api_key') || '';
+  const elevenKey = localStorage.getItem('saahin_eleven_key') || '';
   const userInfo = localStorage.getItem('saahin_user_info') || 'Name: Aasim';
-  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'hi_saahin';
+  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'el_rachel';
   const appLang = localStorage.getItem('saahin_lang') || 'hi-IN';
-  AndroidBridge.syncSettings(apiKey, userInfo, JSON.stringify(allowedApps), '', '', voicePreset, appLang);
+  AndroidBridge.syncSettings(apiKey, userInfo, JSON.stringify(allowedApps), elevenKey, '', voicePreset, appLang);
 }
 
 function toggleSidebar(open) {
@@ -612,9 +620,10 @@ function handleActionTag(reply) {
 
 function openSettings() {
   document.getElementById('apiKeyInput').value = localStorage.getItem('saahin_api_key') || '';
+  document.getElementById('elevenKeyInput').value = localStorage.getItem('saahin_eleven_key') || '';
   document.getElementById('langSelect').value = localStorage.getItem('saahin_lang') || 'hi-IN';
   document.getElementById('userInfoInput').value = localStorage.getItem('saahin_user_info') || 'Name: Aasim';
-  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'hi_saahin';
+  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'el_rachel';
   document.getElementById('voiceLockToggle').checked = localStorage.getItem('saahin_voice_lock') === 'true';
   if (localStorage.getItem('saahin_voice_enrolled') === 'true') {
     document.getElementById('voiceEnrollLabel').textContent = 'Voice Sample Enrolled (Tap to Re-record)';
@@ -636,36 +645,26 @@ function toggleVoiceEnrollUI() {
   if (!window.AndroidBridge || !AndroidBridge.toggleVoicePrintEnrollment) return;
   const res = AndroidBridge.toggleVoicePrintEnrollment();
   const lbl = document.getElementById('voiceEnrollLabel');
-  if (res === 'RECORDING') {
-    lbl.textContent = 'Recording your voice... Tap again to Save';
-  } else if (res === 'ENROLLED') {
+  if (res === 'RECORDING') lbl.textContent = 'Recording your voice... Tap again to Save';
+  else if (res === 'ENROLLED') {
     localStorage.setItem('saahin_voice_enrolled', 'true');
     lbl.textContent = 'Voice Sample Enrolled (Tap to Re-record)';
-  } else {
-    alert(res);
-  }
+  } else alert(res);
 }
 
 function toggleVoiceLockSwitch(enabled) {
   localStorage.setItem('saahin_voice_lock', String(enabled));
-  if (window.AndroidBridge && AndroidBridge.setVoiceLockEnabled) {
-    AndroidBridge.setVoiceLockEnabled(enabled);
-  }
+  if (window.AndroidBridge && AndroidBridge.setVoiceLockEnabled) AndroidBridge.setVoiceLockEnabled(enabled);
 }
 
 function onVoicePresetChange(val) {
   localStorage.setItem('saahin_voice_preset', val);
-  if (window.AndroidBridge && AndroidBridge.setVoicePreset) {
-    AndroidBridge.setVoicePreset(val);
-  }
+  if (window.AndroidBridge && AndroidBridge.setVoicePreset) AndroidBridge.setVoicePreset(val);
 }
 
 function testVoiceNow() {
-  const val = document.getElementById('voicePresetSelect').value;
-  onVoicePresetChange(val);
-  if (window.AndroidBridge && AndroidBridge.testCurrentVoice) {
-    AndroidBridge.testCurrentVoice();
-  }
+  saveSettings(false);
+  if (window.AndroidBridge && AndroidBridge.testCurrentVoice) AndroidBridge.testCurrentVoice();
 }
 
 function toggleSafetyRecUI() {
@@ -703,14 +702,15 @@ function toggleAppPerm(pkg, name, isChecked) {
   else delete allowedApps[pkg];
 }
 
-function saveSettings() {
+function saveSettings(closeAfter = true) {
   localStorage.setItem('saahin_api_key', document.getElementById('apiKeyInput').value.trim());
+  localStorage.setItem('saahin_eleven_key', document.getElementById('elevenKeyInput').value.trim());
   localStorage.setItem('saahin_lang', document.getElementById('langSelect').value);
   localStorage.setItem('saahin_user_info', document.getElementById('userInfoInput').value.trim());
   localStorage.setItem('saahin_voice_preset', document.getElementById('voicePresetSelect').value);
   localStorage.setItem('saahin_allowed_apps', JSON.stringify(allowedApps));
   syncToAndroid();
-  closeSettings();
+  if (closeAfter) closeSettings();
 }
 
 initApp();

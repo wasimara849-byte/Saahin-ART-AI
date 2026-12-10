@@ -128,7 +128,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            SaahinVoiceEngine.applyVoice(this, tts)
+            SaahinVoiceEngine.applyFallbackTts(tts)
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     isSpeakingNow = true
@@ -189,7 +189,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                     MotionEvent.ACTION_UP -> {
                         if (!moved) {
                             if (isSpeakingNow) {
-                                tts?.stop()
+                                SaahinVoiceEngine.stopSpeaking(tts)
                                 isSpeakingNow = false
                             } else {
                                 startListeningOnce(directCommandMode = true)
@@ -436,9 +436,9 @@ Actions (reply ke end mein lagao):
             .replace(Regex("\\[ACTION:.*?\\]"), "")
             .replace("*", "")
             .trim()
-        SaahinVoiceEngine.applyVoice(this, tts)
+        SaahinVoiceEngine.applyFallbackTts(tts)
         val params = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "saahin_bg") }
-        tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, params, "saahin_bg")
+        SaahinVoiceEngine.speak(this, tts, clean, onStart = { isSpeakingNow = true; handler.post(rippleRunnable) }, onDone = { isSpeakingNow = false })
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

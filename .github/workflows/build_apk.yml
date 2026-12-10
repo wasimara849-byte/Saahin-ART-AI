@@ -29,5 +29,5 @@ jobs:
       - name: Upload Saahin-AI APK
         uses: actions/upload-artifact@v4
         with:
-          name: Saahin-AI-v1.7.0-APK
+          name: Saahin-AI-v1.8.0-APK
           path: app/build/outputs/apk/debug/app-debug.apk

@@ -1,96 +1,115 @@
 package com.wasim.saahinai
 
 import android.content.Context
+import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
-import android.speech.tts.Voice
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import kotlin.concurrent.thread
 
 object SaahinVoiceEngine {
 
-    fun applyVoice(context: Context, tts: TextToSpeech?) {
-        if (tts == null) return
-        val prefs = context.getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
-        val preset = prefs.getString("voice_preset", "hi_saahin") ?: "hi_saahin"
-        val voices = try { tts.voices?.toList() ?: emptyList() } catch (_: Exception) { emptyList() }
+    private var activePlayer: MediaPlayer? = null
 
-        fun pickIndianVoice(hints: List<String>, fallbackLang: String): Voice? {
-            for (h in hints) {
-                val found = voices.firstOrNull { it.name.contains(h, true) }
-                if (found != null) return found
-            }
-            return voices.firstOrNull {
-                it.locale.language.equals(fallbackLang, true) &&
-                it.locale.country.equals("IN", true) &&
-                !it.name.contains("male", true)
-            } ?: voices.firstOrNull { it.locale.language.equals(fallbackLang, true) }
+    fun resolveVoiceId(preset: String): String {
+        return when (preset) {
+            "el_rachel" -> "21m00Tcm4TlvDq8ikWAM"    // Old 1: Rachel
+            "el_bella" -> "EXAVITQu4vr4xnSDxMaL"     // Old 2: Bella
+            "el_aria" -> "9BWtsMINqrJLrRacOk9x"      // New 1: Aria
+            "el_charlotte" -> "XB0fDUnXU5powFXDhCwa" // New 2: Charlotte
+            else -> "21m00Tcm4TlvDq8ikWAM"
+        }
+    }
+
+    fun applyFallbackTts(tts: TextToSpeech?) {
+        if (tts == null) return
+        tts.language = Locale("hi", "IN")
+        val voices = try { tts.voices?.toList() ?: emptyList() } catch (_: Exception) { emptyList() }
+        voices.firstOrNull { it.name.contains("hi-in-x-hia", true) }?.let { tts.voice = it }
+        tts.setPitch(1.15f)
+        tts.setSpeechRate(1.0f)
+    }
+
+    fun stopSpeaking(tts: TextToSpeech?) {
+        try { activePlayer?.stop(); activePlayer?.release(); activePlayer = null } catch (_: Exception) {}
+        try { tts?.stop() } catch (_: Exception) {}
+    }
+
+    fun speak(context: Context, tts: TextToSpeech?, rawText: String, onStart: (() -> Unit)? = null, onDone: (() -> Unit)? = null) {
+        val clean = rawText.replace(Regex("```[\\s\\S]*?```"), "Code screen par likh diya hai.")
+            .replace(Regex("\\[ACTION:.*?\\]"), "")
+            .replace("*", "")
+            .trim()
+        if (clean.isEmpty()) return
+
+        val prefs = context.getSharedPreferences("SaahinPrefs", Context.MODE_PRIVATE)
+        val elKey = prefs.getString("eleven_key", "")?.trim() ?: ""
+        val preset = prefs.getString("voice_preset", "el_rachel") ?: "el_rachel"
+        val voiceId = resolveVoiceId(preset)
+
+        if (elKey.isEmpty()) {
+            applyFallbackTts(tts)
+            onStart?.invoke()
+            tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_fallback")
+            return
         }
 
-        when (preset) {
-            "hi_saahin" -> {
-                tts.language = Locale("hi", "IN")
-                pickIndianVoice(listOf("hi-in-x-hia", "hi-in-x-hie"), "hi")?.let { tts.voice = it }
-                tts.setPitch(1.16f)
-                tts.setSpeechRate(1.00f)
-            }
-            "hi_mehnaz" -> {
-                tts.language = Locale("hi", "IN")
-                pickIndianVoice(listOf("hi-in-x-hic", "hi-in-x-hid"), "hi")?.let { tts.voice = it }
-                tts.setPitch(1.26f)
-                tts.setSpeechRate(0.95f)
-            }
-            "hi_noor" -> {
-                tts.language = Locale("hi", "IN")
-                pickIndianVoice(listOf("hi-in-x-hic", "hi-in-x-hia"), "hi")?.let { tts.voice = it }
-                tts.setPitch(1.34f)
-                tts.setSpeechRate(0.98f)
-            }
-            "hi_zoya" -> {
-                tts.language = Locale("hi", "IN")
-                pickIndianVoice(listOf("hi-in-x-hia", "hi-in-x-hic"), "hi")?.let { tts.voice = it }
-                tts.setPitch(1.04f)
-                tts.setSpeechRate(0.90f)
-            }
-            "hi_kavya" -> {
-                tts.language = Locale("hi", "IN")
-                pickIndianVoice(listOf("hi-in-x-hic", "hi-in-x-hia"), "hi")?.let { tts.voice = it }
-                tts.setPitch(1.38f)
-                tts.setSpeechRate(1.04f)
-            }
-            "hi_aanya" -> {
-                tts.language = Locale("hi", "IN")
-                pickIndianVoice(listOf("hi-in-x-hia", "hi-in-x-hie"), "hi")?.let { tts.voice = it }
-                tts.setPitch(1.22f)
-                tts.setSpeechRate(1.05f)
-            }
-            "in_neerja" -> {
-                tts.language = Locale("en", "IN")
-                pickIndianVoice(listOf("en-in-x-ena", "en-in-x-enc"), "en")?.let { tts.voice = it }
-                tts.setPitch(1.18f)
-                tts.setSpeechRate(0.98f)
-            }
-            "in_priya" -> {
-                tts.language = Locale("en", "IN")
-                pickIndianVoice(listOf("en-in-x-enc", "en-in-x-ene"), "en")?.let { tts.voice = it }
-                tts.setPitch(1.28f)
-                tts.setSpeechRate(1.02f)
-            }
-            "ur_uzma" -> {
-                tts.language = Locale("ur", "PK")
-                pickIndianVoice(listOf("ur-pk-x", "hi-in-x-hic"), "ur")?.let { tts.voice = it }
-                tts.setPitch(1.20f)
-                tts.setSpeechRate(0.94f)
-            }
-            "hi_calm" -> {
-                tts.language = Locale("hi", "IN")
-                pickIndianVoice(listOf("hi-in-x-hia"), "hi")?.let { tts.voice = it }
-                tts.setPitch(0.96f)
-                tts.setSpeechRate(0.86f)
-            }
-            else -> {
-                tts.language = Locale("hi", "IN")
-                pickIndianVoice(listOf("hi-in-x-hia"), "hi")?.let { tts.voice = it }
-                tts.setPitch(1.16f)
-                tts.setSpeechRate(1.00f)
+        thread {
+            try {
+                val url = URL("https://api.elevenlabs.io/v1/text-to-speech/$voiceId")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("xi-api-key", elKey)
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Accept", "audio/mpeg")
+                    connectTimeout = 12000
+                    readTimeout = 20000
+                    doOutput = true
+                }
+                val body = JSONObject().apply {
+                    put("text", clean)
+                    put("model_id", "eleven_multilingual_v2")
+                    put("voice_settings", JSONObject().apply {
+                        put("stability", 0.45)
+                        put("similarity_boost", 0.80)
+                    })
+                }
+                OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
+
+                if (conn.responseCode in 200..299) {
+                    val tempMp3 = File(context.cacheDir, "saahin_el_voice.mp3")
+                    conn.inputStream.use { inp ->
+                        FileOutputStream(tempMp3).use { out -> inp.copyTo(out) }
+                    }
+                    stopSpeaking(tts)
+                    val mp = MediaPlayer().apply {
+                        setDataSource(tempMp3.absolutePath)
+                        setOnPreparedListener {
+                            onStart?.invoke()
+                            start()
+                        }
+                        setOnCompletionListener {
+                            it.release()
+                            activePlayer = null
+                            onDone?.invoke()
+                        }
+                        prepareAsync()
+                    }
+                    activePlayer = mp
+                } else {
+                    applyFallbackTts(tts)
+                    onStart?.invoke()
+                    tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_fallback")
+                }
+            } catch (_: Exception) {
+                applyFallbackTts(tts)
+                onStart?.invoke()
+                tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "saahin_fallback")
             }
         }
     }
