@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v3.1.0 (Nano Banana Pro)</title>
+<title>Saahin AI v3.1.1 (Nano Banana Pro)</title>
 <style>
   :root {
     --bg-main: #060912;
@@ -111,7 +111,7 @@
     </button>
     <div class="brand-wrap">
       <span class="brand-title">Saahin AI</span>
-      <span class="version-tag">v3.1.0</span>
+      <span class="version-tag">v3.1.1</span>
     </div>
   </div>
   <div class="header-right">
@@ -162,7 +162,7 @@
 
 <div id="settingsModal" class="modal">
   <div class="modal-head">
-    <span style="font-weight:700;font-size:16px">Saahin AI v3.1.0 (Nano Banana Pro) Settings</span>
+    <span style="font-weight:700;font-size:16px">Saahin AI v3.1.1 (Nano Banana Pro) Settings</span>
     <button class="icon-btn" onclick="closeSettings()">X</button>
   </div>
   <div class="modal-body">
@@ -257,7 +257,7 @@
     <div class="pro-card">
       <div class="card-title">4. Permissions &amp; Anti-Theft (Live ON/OFF Status)</div>
 
-      <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openAccessibilitySettings()">
+      <button class="drawer-btn" onclick="triggerAccessibilityBtn()">
         <span>Screen &amp; YouTube Automation</span>
         <span id="badgeAcc" class="status-badge status-off">OFF</span>
       </button>
@@ -274,7 +274,7 @@
 
       <div class="fade-line"></div>
 
-      <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openNotificationAccess()">
+      <button class="drawer-btn" onclick="triggerNotifReaderBtn()">
         <span>Smart Notification Reader</span>
         <span id="badgeNotif" class="status-badge status-off">OFF</span>
       </button>
@@ -883,6 +883,17 @@ function applyMoodOrbTheme(text) {
   if (orb) {
     orb.style.background = `radial-gradient(circle, ${col}, #090d16)`;
     orb.style.boxShadow = `0 0 36px ${col}`;
+  }
+}
+
+function triggerAccessibilityBtn() {
+  if (window.AndroidBridge && AndroidBridge.openAccessibilitySettings) {
+    AndroidBridge.openAccessibilitySettings();
+  }
+}
+function triggerNotifReaderBtn() {
+  if (window.AndroidBridge && AndroidBridge.openNotificationListenerSettings) {
+    AndroidBridge.openNotificationListenerSettings();
   }
 }
 
