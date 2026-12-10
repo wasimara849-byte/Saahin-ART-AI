@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Saahin AI v1.8.0</title>
+<title>Saahin AI v1.9.0</title>
 <style>
   :root {
     --bg-main: #060912;
@@ -86,14 +86,17 @@
   .pass-wrap { display: flex; align-items: center; background: rgba(128,128,128,0.09); border: 1px solid var(--border-col); border-radius: 12px; padding-right: 6px; }
   .pass-wrap input { flex: 1; background: transparent; border: none; color: var(--text-main); padding: 12px; font-size: 13.5px; outline: none; }
   .eye-btn { background: none; border: none; color: var(--accent); padding: 8px; cursor: pointer; display: flex; align-items: center; }
-  select, textarea.std-inp { width: 100%; background: rgba(128,128,128,0.09); border: 1px solid var(--border-col); color: var(--text-main); padding: 12px; border-radius: 12px; font-size: 13.5px; outline: none; }
+  select, input.std-box, textarea.std-inp { width: 100%; background: rgba(128,128,128,0.09); border: 1px solid var(--border-col); color: var(--text-main); padding: 12px; border-radius: 12px; font-size: 13.5px; outline: none; }
   .row-flex { display: flex; gap: 10px; align-items: center; }
   .drawer-btn { width: 100%; padding: 14px; border-radius: 12px; background: rgba(128,128,128,0.08); border: 1px solid var(--border-col); color: var(--text-main); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; text-align: left; }
+  .status-badge { padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 800; letter-spacing: 0.4px; }
+  .status-on { background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid #10b981; }
+  .status-off { background: rgba(244, 63, 94, 0.18); color: #f43f5e; border: 1px solid #f43f5e; }
+  .off-action-btn { width: 100%; padding: 11px; border-radius: 10px; background: rgba(244, 63, 94, 0.18); border: 1px solid #f43f5e; color: #f43f5e; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: center; }
   .save-primary { width: 100%; padding: 15px; border-radius: 14px; background: var(--accent); color: #000; font-weight: 800; font-size: 14.5px; border: none; cursor: pointer; margin-top: 4px; }
   .theme-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
   .theme-swatch { padding: 10px 4px; border-radius: 10px; border: 1px solid var(--border-col); font-size: 11px; text-align: center; cursor: pointer; background: rgba(128,128,128,0.08); color: var(--text-main); }
   .app-perm-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 12px; background: rgba(128,128,128,0.06); border-radius: 10px; font-size: 13px; }
-  .feat-list { font-size: 12.5px; color: var(--text-muted); line-height: 1.65; max-height: 220px; overflow-y: auto; padding-right: 4px; }
 </style>
 </head>
 <body>
@@ -105,13 +108,13 @@
     </button>
     <div class="brand-wrap">
       <span class="brand-title">Saahin AI</span>
-      <span class="version-tag">v1.8.0</span>
+      <span class="version-tag">v1.9.0</span>
     </div>
   </div>
   <div class="header-right">
     <button id="wakeToggleBtn" class="wake-pill" onclick="toggleWakeMode()">
       <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
-      <span id="wakeLabel">Orb: OFF</span>
+      <span id="wakeLabel">Hey Saahin: OFF</span>
     </button>
     <button class="icon-btn" onclick="openSettings()" title="Settings">
       <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -156,7 +159,7 @@
 
 <div id="settingsModal" class="modal">
   <div class="modal-head">
-    <span style="font-weight:700;font-size:16px">Saahin AI v1.8.0 Settings</span>
+    <span style="font-weight:700;font-size:16px">Saahin AI v1.9.0 Settings</span>
     <button class="icon-btn" onclick="closeSettings()">X</button>
   </div>
   <div class="modal-body">
@@ -164,7 +167,7 @@
     <div class="pro-card">
       <div class="card-title">1. API Keys &amp; Personal Profile</div>
       <div>
-        <label class="field-label">Gemini API Key</label>
+        <label class="field-label">Gemini API Key (Model: gemini-3.5-flash-lite)</label>
         <div class="pass-wrap">
           <input type="password" id="apiKeyInput" placeholder="Paste your AIzaSy... Gemini key">
           <button type="button" class="eye-btn" onclick="togglePass('apiKeyInput')">
@@ -174,7 +177,7 @@
       </div>
       <div class="fade-line"></div>
       <div>
-        <label class="field-label">ElevenLabs API Key (For 4 Ultra-Realistic Voices)</label>
+        <label class="field-label">ElevenLabs API Key (Aria Express, Rachel &amp; Voice Cloning)</label>
         <div class="pass-wrap">
           <input type="password" id="elevenKeyInput" placeholder="Paste your sk_... ElevenLabs key">
           <button type="button" class="eye-btn" onclick="togglePass('elevenKeyInput')">
@@ -201,14 +204,9 @@
     <div class="fade-line"></div>
 
     <div class="pro-card">
-      <div class="card-title">2. ElevenLabs Female Voices (2 Old + 2 New)</div>
+      <div class="card-title">2. Active Voice Selection</div>
       <div class="row-flex">
-        <select id="voicePresetSelect" onchange="onVoicePresetChange(this.value)" style="flex:1">
-          <option value="el_rachel">1. Rachel (Old Classic Warm Female)</option>
-          <option value="el_bella">2. Bella (Old Classic Soft Female)</option>
-          <option value="el_aria">3. Aria (New Expressive Hindi/English)</option>
-          <option value="el_charlotte">4. Charlotte (New Velvet Melodic Female)</option>
-        </select>
+        <select id="voicePresetSelect" onchange="onVoicePresetChange(this.value)" style="flex:1"></select>
         <button class="drawer-btn" style="width:auto;background:var(--accent);color:#000" onclick="testVoiceNow()">Test</button>
       </div>
     </div>
@@ -216,56 +214,56 @@
     <div class="fade-line"></div>
 
     <div class="pro-card">
-      <div class="card-title">3. Voice Lock Recognition (Sirf Aapki Aawaz)</div>
-      <button class="drawer-btn" id="voiceEnrollBtn" onclick="toggleVoiceEnrollUI()">
-        <span id="voiceEnrollLabel">Record My Voice Sample (5 Seconds)</span>
-        <span style="color:var(--accent)">Record</span>
+      <div class="card-title">3. Clone Your Voice (Kisi Ki Bhi Aawaz Save Karein)</div>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.45">
+        Voice ka naam likhein, Record par tap karke 6-10 second bolein, phir Stop &amp; Clone par tap karein. Cloned voice upar list mein save ho jayegi.
+      </p>
+      <input type="text" id="cloneVoiceNameInput" class="std-box" placeholder="Voice Name (e.g. Aasim Voice / Friend Voice)">
+      <button class="drawer-btn" id="cloneVoiceBtn" onclick="handleCloneVoiceTap()">
+        <span id="cloneVoiceLabel">Start Recording Sample to Clone</span>
+        <span style="color:var(--accent)">Clone</span>
       </button>
-      <div class="fade-line"></div>
-      <div class="app-perm-row">
-        <span>Enable Voice-Print Lock</span>
-        <input type="checkbox" id="voiceLockToggle" onchange="toggleVoiceLockSwitch(this.checked)">
-      </div>
     </div>
 
     <div class="fade-line"></div>
 
     <div class="pro-card">
-      <div class="card-title">4. Permissions &amp; Anti-Theft Controls</div>
+      <div class="card-title">4. Permissions &amp; Anti-Theft (Live ON/OFF Status)</div>
+
       <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openAccessibilitySettings()">
-        <span>Enable Screen Automation (YouTube / IG Controls)</span>
-        <span style="color:var(--accent)">Open</span>
+        <span>Screen &amp; YouTube Automation</span>
+        <span id="badgeAcc" class="status-badge status-off">OFF</span>
       </button>
+
       <div class="fade-line"></div>
+
       <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openAntiTheftAdmin()">
-        <span>Activate Anti-Theft (3 Wrong Password Siren + Dual Photo)</span>
-        <span style="color:var(--accent)">Activate</span>
+        <span>Anti-Theft Lock (3 Wrong Password Siren + Photo)</span>
+        <span id="badgeAntiTheft" class="status-badge status-off">OFF</span>
       </button>
+      <button id="turnOffAntiTheftBtn" class="off-action-btn" style="display:none" onclick="turnOffAntiTheftNow()">
+        Turn OFF Anti-Theft Protection Now
+      </button>
+
       <div class="fade-line"></div>
+
       <button class="drawer-btn" onclick="if(window.AndroidBridge) AndroidBridge.openNotificationAccess()">
-        <span>Enable Smart Notification Reader</span>
-        <span style="color:var(--accent)">Open</span>
+        <span>Smart Notification Reader</span>
+        <span id="badgeNotif" class="status-badge status-off">OFF</span>
       </button>
+
       <div class="fade-line"></div>
+
       <button class="drawer-btn" id="safetyRecBtn" onclick="toggleSafetyRecUI()">
-        <span id="safetyRecLabel">Self-Defence Audio Recorder (OFF)</span>
-        <span style="color:var(--accent)">Toggle</span>
+        <span id="safetyRecLabel">Self-Defence Audio Recorder</span>
+        <span id="badgeSafety" class="status-badge status-off">OFF</span>
       </button>
     </div>
 
     <div class="fade-line"></div>
 
     <div class="pro-card">
-      <div class="card-title">5. 50 Active Features Directory</div>
-      <div class="feat-list">
-        1-4. ElevenLabs Voices (Rachel, Bella, Aria, Charlotte) | 5. Hands-free Hey Saahin Wake | 6. Air-Wave Proximity Sensor | 7. Side Floating Cyan Orb | 8. Voice-Print Biometric Lock | 9. Self-Defence Audio Recorder | 10. Volume Up/Down | 11. YouTube Search &amp; Auto-Play | 12. Auto-Like | 13. Auto-Subscribe/Follow | 14. Auto-Comment | 15. Auto-Share | 16. IG Reel Repost | 17-18. Auto Scroll Up/Down | 19. Active Screen Text Reader | 20. Click Any Screen Text | 21. Flashlight On/Off | 22. Battery Status | 23-25. Wi-Fi, Bluetooth &amp; Alarm Panels | 26. Instant Screenshot | 27-28. Back &amp; Home Navigation | 29. Open Any App | 30. 3-Wrong-Password Persistent Siren | 31. Anti-Theft Hindi Voice Warning | 32. Front + Back Dual Camera Capture | 33. App Access Manager | 34. Live Camera Vision | 35. Gallery Photo Q&amp;A | 36. AI Image Generator | 37. AI Photo Editor | 38. Direct Gallery Image Save | 39. Multi-Chat History | 40. 10 App Themes | 41. Direct Voice Calling | 42. Notification Reader | 43. Personal Memory Vault | 44. Calorie &amp; Protein Log | 45. Math &amp; Study Solver | 46. Hindi-English Translator | 47. Smart Clipboard Paste | 48. Offline Fast Commands | 49. Local Encrypted Key Vault | 50. Custom Creator Identity.
-      </div>
-    </div>
-
-    <div class="fade-line"></div>
-
-    <div class="pro-card">
-      <div class="card-title">6. App Themes</div>
+      <div class="card-title">5. App Themes</div>
       <div class="theme-grid">
         <div class="theme-swatch" onclick="applyTheme('default')">Cyan</div>
         <div class="theme-swatch" onclick="applyTheme('theme-white')">Light</div>
@@ -283,11 +281,11 @@
     <div class="fade-line"></div>
 
     <div class="pro-card">
-      <div class="card-title">7. Allowed Apps Control</div>
+      <div class="card-title">6. Allowed Apps Control</div>
       <div id="installedAppsList" style="display:flex;flex-direction:column;gap:10px;max-height:190px;overflow-y:auto"></div>
     </div>
 
-    <button class="save-primary" onclick="saveSettings()">Save &amp; Sync All Settings</button>
+    <button class="save-primary" onclick="saveSettings(true)">Save &amp; Sync All Settings</button>
   </div>
 </div>
 
@@ -295,9 +293,11 @@
 let chats = JSON.parse(localStorage.getItem('saahin_chats') || '[]');
 let activeChatId = localStorage.getItem('saahin_active_chat') || '';
 let allowedApps = JSON.parse(localStorage.getItem('saahin_allowed_apps') || '{}');
+let clonedVoices = JSON.parse(localStorage.getItem('saahin_cloned_voices') || '[]');
 let attachedB64 = null;
 let attachedMime = 'image/jpeg';
 let wakeEnabled = localStorage.getItem('saahin_wake_enabled') === 'true';
+let isSafetyRecOn = false;
 
 function initApp() {
   const savedTheme = localStorage.getItem('saahin_theme') || 'default';
@@ -310,8 +310,28 @@ function initApp() {
     renderChatList();
     renderMessages();
   }
+  populateVoiceDropdown();
   updateWakeUI();
   syncToAndroid();
+}
+
+function populateVoiceDropdown() {
+  const sel = document.getElementById('voicePresetSelect');
+  if (!sel) return;
+  const current = localStorage.getItem('saahin_voice_preset') || 'el_aria';
+  sel.innerHTML = `
+    <option value="el_aria">1. Aria Express (ElevenLabs Expressive)</option>
+    <option value="el_rachel">2. 11Labs Classic (Rachel Warm Female)</option>
+    <option value="local_hi">3. Local Voice (Offline Hindi Female)</option>
+  `;
+  clonedVoices.forEach((cv, i) => {
+    const opt = document.createElement('option');
+    opt.value = 'custom:' + cv.id;
+    opt.textContent = `${i + 4}. ${cv.name} (Cloned Voice)`;
+    sel.appendChild(opt);
+  });
+  sel.value = current;
+  if (!sel.value) sel.value = 'el_aria';
 }
 
 function syncToAndroid() {
@@ -319,7 +339,7 @@ function syncToAndroid() {
   const apiKey = localStorage.getItem('saahin_api_key') || '';
   const elevenKey = localStorage.getItem('saahin_eleven_key') || '';
   const userInfo = localStorage.getItem('saahin_user_info') || 'Name: Aasim';
-  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'el_rachel';
+  const voicePreset = localStorage.getItem('saahin_voice_preset') || 'el_aria';
   const appLang = localStorage.getItem('saahin_lang') || 'hi-IN';
   AndroidBridge.syncSettings(apiKey, userInfo, JSON.stringify(allowedApps), elevenKey, '', voicePreset, appLang);
 }
@@ -431,7 +451,7 @@ function updateWakeUI() {
   const btn = document.getElementById('wakeToggleBtn');
   const lbl = document.getElementById('wakeLabel');
   btn.classList.toggle('active', wakeEnabled);
-  lbl.textContent = wakeEnabled ? 'Orb: ON' : 'Orb: OFF';
+  lbl.textContent = wakeEnabled ? 'Hey Saahin: ON' : 'Hey Saahin: OFF';
 }
 
 function handlePhotoSelected(e) {
@@ -472,7 +492,7 @@ async function blobToDataUrl(blob) {
 async function generateOrEditImage(apiKey, promptText, imgB64, mimeType) {
   let finalPrompt = promptText;
   if (imgB64) {
-    const descRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+    const descRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -486,7 +506,7 @@ async function generateOrEditImage(apiKey, promptText, imgB64, mimeType) {
     const t = d?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (t) finalPrompt = t.trim();
   } else {
-    const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+    const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -558,7 +578,7 @@ async function sendMessage(fromVoice = false) {
 CREATOR IDENTITY: Agar koi poochhe tumhe kisne banaya, to kaho: "Mujhe Aasim ne banaya hai, aur is app ka design AI ki madad se taiyar kiya gaya hai."
 PERMISSION: User ne screen par scroll, like, comment, share, subscribe aur text type karne ki poori anumati di hai.
 User Info: ${userInfo} | Allowed Apps: ${JSON.stringify(allowedApps)}
-Actions (end mein lagao):
+Actions (reply ke bilkul end mein lagao):
 - YouTube play: [ACTION:PLAY_YOUTUBE|query|LIKE,SUBSCRIBE]
 - Other app search: [ACTION:SEARCH_IN_APP|pkg|query|true]
 - Screen: [ACTION:SCREEN|LIKE], [ACTION:SCREEN|COMMENT|text], [ACTION:SCREEN|SUBSCRIBE], [ACTION:SCREEN|SHARE], [ACTION:SCREEN|SCROLL_DOWN], [ACTION:SCREEN|SCROLL_UP]
@@ -572,7 +592,7 @@ Actions (end mein lagao):
       return { role: m.role === 'user' ? 'user' : 'model', parts: p };
     });
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -618,16 +638,38 @@ function handleActionTag(reply) {
   });
 }
 
+function refreshSecurityStatuses() {
+  if (!window.AndroidBridge || !AndroidBridge.getSecurityStatusesJson) return;
+  try {
+    const st = JSON.parse(AndroidBridge.getSecurityStatusesJson());
+    setBadge('badgeAcc', st.accessibility);
+    setBadge('badgeAntiTheft', st.antiTheft);
+    setBadge('badgeNotif', st.notification);
+    document.getElementById('turnOffAntiTheftBtn').style.display = st.antiTheft ? 'block' : 'none';
+  } catch (e) {}
+}
+
+function setBadge(id, isOn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = isOn ? 'ON' : 'OFF';
+  el.className = 'status-badge ' + (isOn ? 'status-on' : 'status-off');
+}
+
+function turnOffAntiTheftNow() {
+  if (window.AndroidBridge && AndroidBridge.disableAntiTheftAdmin) {
+    AndroidBridge.disableAntiTheftAdmin();
+    setTimeout(refreshSecurityStatuses, 400);
+  }
+}
+
 function openSettings() {
   document.getElementById('apiKeyInput').value = localStorage.getItem('saahin_api_key') || '';
   document.getElementById('elevenKeyInput').value = localStorage.getItem('saahin_eleven_key') || '';
   document.getElementById('langSelect').value = localStorage.getItem('saahin_lang') || 'hi-IN';
   document.getElementById('userInfoInput').value = localStorage.getItem('saahin_user_info') || 'Name: Aasim';
-  document.getElementById('voicePresetSelect').value = localStorage.getItem('saahin_voice_preset') || 'el_rachel';
-  document.getElementById('voiceLockToggle').checked = localStorage.getItem('saahin_voice_lock') === 'true';
-  if (localStorage.getItem('saahin_voice_enrolled') === 'true') {
-    document.getElementById('voiceEnrollLabel').textContent = 'Voice Sample Enrolled (Tap to Re-record)';
-  }
+  populateVoiceDropdown();
+  refreshSecurityStatuses();
   loadInstalledAppsUI();
   document.getElementById('settingsModal').classList.add('open');
 }
@@ -641,20 +683,36 @@ function togglePass(id) {
   el.type = el.type === 'password' ? 'text' : 'password';
 }
 
-function toggleVoiceEnrollUI() {
-  if (!window.AndroidBridge || !AndroidBridge.toggleVoicePrintEnrollment) return;
-  const res = AndroidBridge.toggleVoicePrintEnrollment();
-  const lbl = document.getElementById('voiceEnrollLabel');
-  if (res === 'RECORDING') lbl.textContent = 'Recording your voice... Tap again to Save';
-  else if (res === 'ENROLLED') {
-    localStorage.setItem('saahin_voice_enrolled', 'true');
-    lbl.textContent = 'Voice Sample Enrolled (Tap to Re-record)';
-  } else alert(res);
+function handleCloneVoiceTap() {
+  saveSettings(false);
+  if (!window.AndroidBridge || !AndroidBridge.recordAndCloneVoice) return;
+  const vName = document.getElementById('cloneVoiceNameInput').value.trim() || 'Cloned Voice';
+  const res = AndroidBridge.recordAndCloneVoice(vName);
+  const lbl = document.getElementById('cloneVoiceLabel');
+  if (res === 'RECORDING') {
+    lbl.textContent = 'Recording Voice... Tap again to Stop & Clone';
+  } else if (res === 'CLONING') {
+    lbl.textContent = 'Cloning voice on ElevenLabs... Please wait';
+  } else {
+    alert(res);
+  }
 }
 
-function toggleVoiceLockSwitch(enabled) {
-  localStorage.setItem('saahin_voice_lock', String(enabled));
-  if (window.AndroidBridge && AndroidBridge.setVoiceLockEnabled) AndroidBridge.setVoiceLockEnabled(enabled);
+function onVoiceClonedSuccess(name, voiceId) {
+  clonedVoices.push({ name, id: voiceId });
+  localStorage.setItem('saahin_cloned_voices', JSON.stringify(clonedVoices));
+  const presetVal = 'custom:' + voiceId;
+  localStorage.setItem('saahin_voice_preset', presetVal);
+  populateVoiceDropdown();
+  syncToAndroid();
+  document.getElementById('cloneVoiceLabel').textContent = 'Cloned & Saved: ' + name;
+  document.getElementById('cloneVoiceNameInput').value = '';
+  alert('Voice "' + name + '" clone hokar Settings mein save ho gayi hai!');
+}
+
+function onVoiceClonedError(errMsg) {
+  document.getElementById('cloneVoiceLabel').textContent = 'Start Recording Sample to Clone';
+  alert('Clone Error: ' + errMsg);
 }
 
 function onVoicePresetChange(val) {
@@ -670,10 +728,17 @@ function testVoiceNow() {
 function toggleSafetyRecUI() {
   if (!window.AndroidBridge || !AndroidBridge.toggleSafetyRecorder) return;
   const res = AndroidBridge.toggleSafetyRecorder();
-  const lbl = document.getElementById('safetyRecLabel');
-  if (res === 'STARTED') lbl.textContent = 'Self-Defence Audio Recorder (RECORDING...)';
-  else if (res.startsWith('SAVED:')) lbl.textContent = 'Saved in ' + res.replace('SAVED: ', '');
-  else alert(res);
+  if (res === 'STARTED') {
+    isSafetyRecOn = true;
+    setBadge('badgeSafety', true);
+    document.getElementById('safetyRecLabel').textContent = 'Self-Defence Audio Recorder (Recording...)';
+  } else if (res.startsWith('SAVED:')) {
+    isSafetyRecOn = false;
+    setBadge('badgeSafety', false);
+    document.getElementById('safetyRecLabel').textContent = 'Saved in ' + res.replace('SAVED: ', '');
+  } else {
+    alert(res);
+  }
 }
 
 function applyTheme(t) {
@@ -713,6 +778,7 @@ function saveSettings(closeAfter = true) {
   if (closeAfter) closeSettings();
 }
 
+window.addEventListener('focus', refreshSecurityStatuses);
 initApp();
 </script>
 </body>

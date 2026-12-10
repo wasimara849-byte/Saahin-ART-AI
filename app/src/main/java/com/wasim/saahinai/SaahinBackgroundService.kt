@@ -90,6 +90,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
         startForegroundNotification()
         tts = TextToSpeech(this, this, "com.google.android.tts")
         setupFloatingCyanBall()
+        handler.postDelayed({ startListeningOnce(directCommandMode = false) }, 600)
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
@@ -128,7 +129,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            SaahinVoiceEngine.applyFallbackTts(tts)
+            SaahinVoiceEngine.applyLocalTts(tts)
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     isSpeakingNow = true
@@ -240,16 +241,26 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
                         isListeningNow = false
+                        if (!isPausedByForeground) handler.postDelayed({ startListeningOnce(directCommandMode = false) }, 1100)
                     }
                     override fun onResults(results: Bundle?) {
                         isListeningNow = false
-                        val best = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                        if (best.isNotEmpty()) {
-                            val wakeRegex = Regex("(?i)(hey\\s*|ok\\s*|hello\\s*)?(saahin|sahin|mehnaz)")
-                            val cleaned = best.replace(wakeRegex, "").trim().ifEmpty { best }
-                            if (!handleZeroLatencyOfflineCommand(cleaned)) {
+                        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
+                        val joined = matches.joinToString(" ").lowercase(Locale.getDefault())
+                        val best = matches.firstOrNull() ?: ""
+                        val wakeWords = listOf("hey saahin", "ok saahin", "hello saahin", "saahin", "sahin", "mehnaz", "साहिन", "मेहनाज")
+                        val hasWake = wakeWords.any { joined.contains(it) }
+                        if (best.isNotEmpty() && (directCommandMode || hasWake)) {
+                            val wakeRegex = Regex("(?i)(hey\\s*|ok\\s*|hello\\s*|wake\\s*up\\s*)?(saahin|sahin|mehnaz|साहिन|मेहनाज)")
+                            val cleaned = best.replace(wakeRegex, "").trim()
+                            if (cleaned.isEmpty()) {
+                                speak("Ji Aasim, boliye!")
+                            } else if (!handleZeroLatencyOfflineCommand(cleaned)) {
                                 askGeminiInBackground(cleaned)
                             }
+                        }
+                        if (!isPausedByForeground) {
+                            handler.postDelayed({ startListeningOnce(directCommandMode = false) }, 500)
                         }
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
@@ -319,7 +330,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
             put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
             put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
         }
-        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey")
+        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             setRequestProperty("Content-Type", "application/json")
@@ -436,7 +447,7 @@ Actions (reply ke end mein lagao):
             .replace(Regex("\\[ACTION:.*?\\]"), "")
             .replace("*", "")
             .trim()
-        SaahinVoiceEngine.applyFallbackTts(tts)
+        SaahinVoiceEngine.applyLocalTts(tts)
         val params = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "saahin_bg") }
         SaahinVoiceEngine.speak(this, tts, clean, onStart = { isSpeakingNow = true; handler.post(rippleRunnable) }, onDone = { isSpeakingNow = false })
     }
