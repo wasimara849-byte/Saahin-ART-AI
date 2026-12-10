@@ -554,6 +554,90 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
 
+
+        @JavascriptInterface
+        fun scheduleTimedDeviceAction(action: String, delaySeconds: Int) {
+            runOnUiThread {
+                executeDeviceActionNow(action, true)
+                Toast.makeText(this@MainActivity, "$action ON — ${delaySeconds}s baad automatic OFF ho jayega", Toast.LENGTH_LONG).show()
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    executeDeviceActionNow(action, false)
+                    Toast.makeText(this@MainActivity, "$action timer complete: OFF kar diya gaya", Toast.LENGTH_SHORT).show()
+                }, delaySeconds * 1000L)
+            }
+        }
+
+        private fun executeDeviceActionNow(action: String, turnOn: Boolean) {
+            if (action.lowercase().contains("flash") || action.lowercase().contains("torch")) {
+                try {
+                    val cm = getSystemService(android.content.Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+                    val camId = cm.cameraIdList.firstOrNull() ?: return
+                    cm.setTorchMode(camId, turnOn)
+                } catch (_: Exception) {}
+            }
+        }
+
+        @JavascriptInterface
+        fun launchAnyInstalledApp(appNameQuery: String): Boolean {
+            val pm = packageManager
+            val packages = pm.getInstalledApplications(0)
+            val q = appNameQuery.lowercase().trim()
+            for (appInfo in packages) {
+                val label = pm.getApplicationLabel(appInfo).toString().lowercase()
+                if (label.contains(q) || q.contains(label)) {
+                    val launchIntent = pm.getLaunchIntentForPackage(appInfo.packageName)
+                    if (launchIntent != null) {
+                        launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(launchIntent)
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        @JavascriptInterface
+        fun performScreenGesture(cmd: String, param: String) {
+            val acc = SaahinAccessibilityService.instance
+            if (acc == null) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Pehle Settings mein Accessibility Service ON karein", Toast.LENGTH_LONG).show()
+                }
+                return
+            }
+            when (cmd) {
+                "scroll_up" -> acc.performScroll("up")
+                "scroll_down" -> acc.performScroll("down")
+                "seek_forward" -> acc.seekVideoSeconds(param.toIntOrNull() ?: 10, true)
+                "seek_back" -> acc.seekVideoSeconds(param.toIntOrNull() ?: 10, false)
+                "zoom_in" -> acc.performPinchZoom(true)
+                "zoom_out" -> acc.performPinchZoom(false)
+                "tap_text" -> acc.tapNodeByText(param)
+                "tap_xy" -> {
+                    val parts = param.split(",")
+                    if (parts.size == 2) acc.tapAt(parts[0].toFloatOrNull() ?: 500f, parts[1].toFloatOrNull() ?: 500f)
+                }
+                "nav" -> acc.performNavAction(param)
+                "quality" -> acc.setVideoQuality(param)
+            }
+        }
+
+        @JavascriptInterface
+        fun enrollAasimVoicePrint() {
+            SaahinBiometricGuard.enrollVoicePrint(
+                this@MainActivity,
+                onProgress = { pct -> runOnUiThread { runJs("onBioEnrollProgress($pct)") } },
+                onComplete = { ok, msg -> runOnUiThread { runJs("onBioEnrollDone($ok, ${org.json.JSONObject.quote(msg)})") } }
+            )
+        }
+
+        @JavascriptInterface
+        fun getVideoStudioCredits(): String {
+            val c = SaahinVideoStudio.getCredits(this@MainActivity)
+            val r = SaahinVideoStudio.getRemainingResetText(this@MainActivity)
+            return "$c|$r"
+        }
+
         @JavascriptInterface
         fun openAntiTheftAdmin() {
             val comp = ComponentName(this@MainActivity, SaahinDeviceAdminReceiver::class.java)
