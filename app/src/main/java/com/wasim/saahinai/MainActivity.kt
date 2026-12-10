@@ -110,8 +110,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                     mediaPickerLauncher.launch(camIntent)
                 } else {
-                    val galIntent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI).apply {
-                        type = "image/*"
+                    val galIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*"))
                     }
                     mediaPickerLauncher.launch(galIntent)
                 }

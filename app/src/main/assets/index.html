@@ -140,7 +140,7 @@
 </div>
 
 <input type="file" id="cameraVisionInput" accept="image/*" capture="environment" style="display:none" onchange="handlePhotoSelected(event)">
-<input type="file" id="photoUploadInput" accept="image/*" style="display:none" onchange="handlePhotoSelected(event)">
+<input type="file" id="photoUploadInput" accept="video/*,image/*" style="display:none" onchange="handlePhotoSelected(event)">
 
 <div class="input-bar">
   <div class="input-pill">
@@ -518,6 +518,28 @@ function updateWakeUI() {
 function handlePhotoSelected(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const isVideo = (file.type && file.type.startsWith('video/')) || /\.(mp4|mkv|mov|webm|3gp)$/i.test(file.name);
+  if (isVideo) {
+    window.selectedVideoFile = file;
+    attachedB64 = null;
+    document.getElementById('previewBar').style.display = 'none';
+    const box = document.getElementById('chatMessages') || document.getElementById('chatBox') || document.getElementById('chatContainer') || document.querySelector('.chat-messages');
+    if (box) {
+      const blobUrl = URL.createObjectURL(file);
+      const card = document.createElement('div');
+      card.style.cssText = 'display:block;margin:10px 0 10px auto;max-width:82%;background:#111827;border:1.5px solid #38bdf8;border-radius:14px;padding:8px;color:#fff;';
+      card.innerHTML =
+        '<div style="font-size:11px;color:#7dd3fc;margin-bottom:6px;font-weight:600;">🎬 ' + file.name + '</div>' +
+        '<video src="' + blobUrl + '" controls playsinline preload="metadata" style="width:100%;max-height:230px;border-radius:10px;background:#000;"></video>';
+      box.appendChild(card);
+      box.scrollTop = box.scrollHeight;
+    }
+    if (typeof appendBubble === 'function') {
+      appendBubble('ai', 'Video "' + file.name + '" chat box mein load ho gaya hai! Ab batayein isme kya edit karna hai.');
+    }
+    return;
+  }
+  window.selectedVideoFile = null;
   attachedMime = file.type || 'image/jpeg';
   const reader = new FileReader();
   reader.onload = () => {
