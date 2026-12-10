@@ -720,7 +720,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         fun openAntiTheftAdmin() {
             runOnUiThread {
                 try {
-                    val comp = android.content.ComponentName(this@MainActivity, AntiTheftAdminReceiver::class.java)
+                    val comp = android.content.ComponentName(this@MainActivity, SaahinDeviceAdminReceiver::class.java)
                     val dpm = getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
                     if (!dpm.isAdminActive(comp)) {
                         val intent = android.content.Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
