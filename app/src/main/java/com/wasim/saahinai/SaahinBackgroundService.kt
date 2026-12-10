@@ -96,6 +96,7 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
         startForegroundNotification()
         tts = TextToSpeech(this, this, "com.google.android.tts")
         setupFloatingCyanBall()
+        handler.postDelayed({ startListeningOnce() }, 500)
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
@@ -257,15 +258,25 @@ class SaahinBackgroundService : Service(), TextToSpeech.OnInitListener, SensorEv
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
                         isListeningNow = false
+                        handler.postDelayed({ startListeningOnce() }, 900)
                     }
                     override fun onResults(results: Bundle?) {
                         isListeningNow = false
-                        val best = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                        if (best.isNotEmpty()) {
-                            if (!handleZeroLatencyOfflineCommand(best)) {
-                                askGeminiInBackground(best)
+                        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
+                        val joined = matches.joinToString(" ").lowercase(Locale.getDefault())
+                        val best = matches.firstOrNull() ?: ""
+                        val wakeWords = listOf("hey saahin", "ok saahin", "hello saahin", "saahin", "sahin", "mehnaz", "साहिन", "मेहनाज")
+                        val hasWake = wakeWords.any { joined.contains(it) }
+                        if (best.isNotEmpty() && hasWake) {
+                            val wakeRegex = Regex("(?i)(hey\\s*|ok\\s*|hello\\s*|wake\\s*up\\s*)?(saahin|sahin|mehnaz|साहिन|मेहनाज)")
+                            val cleaned = best.replace(wakeRegex, "").trim()
+                            if (cleaned.isEmpty()) {
+                                speak("Ji Aasim, boliye!")
+                            } else if (!handleZeroLatencyOfflineCommand(cleaned)) {
+                                askGeminiInBackground(cleaned)
                             }
                         }
+                        handler.postDelayed({ startListeningOnce() }, 450)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
                     override fun onEvent(eventType: Int, params: Bundle?) {}
