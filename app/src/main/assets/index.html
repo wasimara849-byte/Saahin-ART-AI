@@ -1214,8 +1214,11 @@ initApp();
 
 
 
+
+
+
 <style>
-/* PS5 / Apple TV 3D Cinematic Voice Studio */
+/* PS5 / Apple TV 3D Cinematic Voice Studio (Syncs with Active Theme Colors) */
 .saahin-3d-studio {
   perspective: 1300px;
   background: radial-gradient(circle at center, var(--accent-soft, rgba(56,189,248,0.16)) 0%, var(--bg-drawer, #0b1120) 85%);
@@ -1225,6 +1228,7 @@ initApp();
   margin: 10px 0;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 0 20px var(--accent-soft, rgba(56,189,248,0.15));
   overflow: hidden;
+  transition: all 0.35s ease;
 }
 .saahin-3d-header { text-align: center; margin-bottom: 6px; }
 .saahin-3d-title { font-size: 13px; font-weight: 900; letter-spacing: 1px; color: var(--text-main, #fff); text-transform: uppercase; }
@@ -1279,7 +1283,7 @@ initApp();
 
 /* Live Engine Diagnostics Modal */
 #saahinEngineModal {
-  position: fixed; inset: 0; z-index: 999999; background: rgba(2, 6, 23, 0.86);
+  position: fixed; inset: 0; z-index: 999999; background: rgba(2, 6, 23, 0.88);
   display: none; align-items: center; justify-content: center; padding: 16px;
 }
 .saahin-eng-box {
@@ -1313,18 +1317,7 @@ initApp();
     localStorage.setItem('saahin_nanobanana_key', '31f8b55442b7111f61941e1bf245d412');
   }
 
-  window.SaahinEngineRegistry = {
-    crashGuard: { name: '1. Crash & Runtime Guard', ok: true, detail: 'Active (0 unhandled crashes)' },
-    promiseGuard: { name: '2. Async Promise Healer', ok: true, detail: 'Active (auto-catching rejections)' },
-    modelHealer: { name: '3. Gemini 3.5 Model Auto-Healer', ok: true, detail: 'Active (routes 2.5 -> 3.5-flash-lite)' },
-    netRetry: { name: '4. Network Retry & Timeout Engine', ok: true, detail: navigator.onLine ? 'Online & Ready' : 'Offline (No Internet)' },
-    memCleaner: { name: '5. WebView RAM & Blob GC Engine', ok: true, detail: 'Active (30s auto-sweep)' },
-    voiceStudio: { name: '6. ElevenLabs & 3D Voice Engine', ok: true, detail: 'Active (Adam/Jessica Safe)' },
-    faceBrain: { name: '7. Google Brain + NanoBanana Face Engine', ok: true, detail: 'Ready' },
-    storageGuard: { name: '8. Persistent Key & Patch Watchdog', ok: true, detail: 'Active' },
-    healedCount: 0
-  };
-
+  window.SaahinEngineRegistry = { healedCount: 0 };
   window.addEventListener('error', e => { window.SaahinEngineRegistry.healedCount++; e.preventDefault(); });
   window.addEventListener('unhandledrejection', e => { window.SaahinEngineRegistry.healedCount++; e.preventDefault(); });
 
@@ -1346,7 +1339,6 @@ initApp();
     };
   }
 
-  // Live "Show Me Engines" Diagnostic Scanner
   window.showSaahinEnginesDashboard = function() {
     const gemKey = (document.getElementById('apiKeyInput')?.value || localStorage.getItem('saahin_api_key') || '').trim();
     const nbKey = (document.getElementById('nanoBananaKeyInput')?.value || localStorage.getItem('saahin_nanobanana_key') || '').trim();
@@ -1380,14 +1372,15 @@ initApp();
     if (modal) modal.style.display = 'flex';
   };
 
-  // Intercept "show me engines" in chat input or sendMessage
+  function checkTriggerShowEngines(rawText) {
+    const val = (rawText || '').trim().toLowerCase();
+    return val === 'show me engines' || val === 'show engines' || val === 'engines status' || val === 'engine status';
+  }
+
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
-      const val = (e.target.value || '').trim().toLowerCase();
-      if (val === 'show me engines' || val === 'show engines' || val === 'engines status' || val === 'engine status') {
-        e.preventDefault();
-        e.stopPropagation();
-        e.target.value = '';
+      if (checkTriggerShowEngines(e.target.value)) {
+        e.preventDefault(); e.stopPropagation(); e.target.value = '';
         window.showSaahinEnginesDashboard();
       }
     }
@@ -1397,14 +1390,9 @@ initApp();
     const btn = e.target.closest('button');
     if (!btn) return;
     const inp = document.querySelector('#userInput, #chatInput, textarea, input[type="text"]');
-    if (inp) {
-      const val = (inp.value || '').trim().toLowerCase();
-      if (val === 'show me engines' || val === 'show engines' || val === 'engines status' || val === 'engine status') {
-        e.preventDefault();
-        e.stopPropagation();
-        inp.value = '';
-        window.showSaahinEnginesDashboard();
-      }
+    if (inp && checkTriggerShowEngines(inp.value)) {
+      e.preventDefault(); e.stopPropagation(); inp.value = '';
+      window.showSaahinEnginesDashboard();
     }
   }, true);
 
@@ -1510,7 +1498,6 @@ initApp();
       if (sel.id !== 'videoFontStyleSelect') upgradeSelectTo3DStudio(sel);
     });
 
-    // Find ANY settings drawer / sidebar container reliably
     const drawer = document.querySelector('#settingsDrawer, .drawer, .sidebar, [id*="setting" i], [class*="drawer" i]') ||
                    document.querySelector('input[type="password"]')?.closest('div[class]');
     if (!drawer) return;
