@@ -89,7 +89,7 @@ class SaahinWakeService : Service() {
                     if (spoken.isNotEmpty()) {
                         handleSpokenPhrase(spoken)
                     }
-                    scheduleRestart(300)
+                    try { speechRecognizer?.cancel() } catch (_: Exception) {}; scheduleRestart(6500)
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
