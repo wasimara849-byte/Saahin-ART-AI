@@ -1204,5 +1204,282 @@ initApp();
 })();
 </script>
 
+
+<script>
+(function initPermanentSaahinModules() {
+  function mountAllPermanentCards() {
+    const gemInput = document.getElementById('apiKeyInput');
+    if (!gemInput) return;
+
+    const gemWrapper = gemInput.closest('.pass-wrap') || gemInput.parentElement;
+    const gemFieldContainer = gemWrapper ? gemWrapper.parentElement : null;
+    if (!gemFieldContainer) return;
+
+    // A. Permanent Nano Banana API Key + Brain Face Memory Lock
+    if (!document.getElementById('nanoBananaKeyInput')) {
+      const nbSection = document.createElement('div');
+      nbSection.id = 'nanoBananaKeySection';
+      nbSection.innerHTML =
+        '<div class="fade-line"></div>' +
+        '<div>' +
+          '<label class="field-label">Nano Banana API Key (Image Painter Engine)</label>' +
+          '<div class="pass-wrap">' +
+            '<input type="password" id="nanoBananaKeyInput" placeholder="Paste your 32-char Nano Banana API key">' +
+            '<button type="button" class="eye-btn" onclick="togglePass(\'nanoBananaKeyInput\')">' +
+              '<svg class="ico" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
+            '</button>' +
+          '</div>' +
+          '<button type="button" class="drawer-btn" style="margin-top:8px;" onclick="memorizeFaceInSaahinBrain()">' +
+            '<span id="faceBrainStatus">' + (localStorage.getItem('saahin_brain_face_blueprint') ? '🧠 Face Memory Locked in Saahin Brain (Tap to Update)' : '🧠 Save Attached Photo in Saahin Face Memory') + '</span>' +
+            '<span style="color:var(--accent)">Lock</span>' +
+          '</button>' +
+        '</div>';
+      gemFieldContainer.insertAdjacentElement('afterend', nbSection);
+
+      const nbInput = document.getElementById('nanoBananaKeyInput');
+      nbInput.value = localStorage.getItem('saahin_nanobanana_key') || '';
+      nbInput.addEventListener('input', () => {
+        localStorage.setItem('saahin_nanobanana_key', nbInput.value.trim());
+      });
+    }
+
+    // B. Permanent Live Self-Upgrade & Hot-Patch Studio Card inside Settings Drawer
+    const settingsCard = gemFieldContainer.closest('.pro-card');
+    const drawerContainer = settingsCard ? settingsCard.parentElement : null;
+    if (drawerContainer && !document.getElementById('liveHotPatchStudioCard')) {
+      const studioCard = document.createElement('div');
+      studioCard.id = 'liveHotPatchStudioCard';
+      studioCard.className = 'pro-card';
+      studioCard.style.marginTop = '12px';
+      studioCard.innerHTML =
+        '<div class="card-title">⚡ Live Self-Upgrade & Hot-Patch Studio</div>' +
+        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Bina APK rebuild kiye live JavaScript upgrade inject karein (ElevenLabs voices safe rahengi).</div>' +
+        '<textarea id="hotPatchCodeInput" class="std-inp" rows="4" placeholder="// Paste live JavaScript patch here..."></textarea>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;">' +
+          '<button type="button" class="drawer-btn" style="flex:1;justify-content:center;" onclick="applyLiveHotPatch()"><span>Apply Patch</span></button>' +
+          '<button type="button" class="drawer-btn" style="width:90px;justify-content:center;" onclick="resetLiveHotPatch()"><span style="color:#f43f5e;">Reset</span></button>' +
+        '</div>';
+      drawerContainer.appendChild(studioCard);
+
+      const savedPatch = localStorage.getItem('saahin_live_hot_patch') || '';
+      if (savedPatch) {
+        document.getElementById('hotPatchCodeInput').value = savedPatch;
+      }
+    }
+  }
+
+  window.applyLiveHotPatch = function() {
+    const code = (document.getElementById('hotPatchCodeInput')?.value || '').trim();
+    if (!code) {
+      alert('Pehle JavaScript code paste karein!');
+      return;
+    }
+    try {
+      new Function(code)();
+      localStorage.setItem('saahin_live_hot_patch', code);
+      alert('✅ Live Hot-Patch successfully applied & saved!');
+    } catch (err) {
+      alert('❌ Syntax Error in patch: ' + err.message);
+    }
+  };
+
+  window.resetLiveHotPatch = function() {
+    localStorage.removeItem('saahin_live_hot_patch');
+    const el = document.getElementById('hotPatchCodeInput');
+    if (el) el.value = '';
+    alert('Hot-Patch cleared! App reload ho raha hai...');
+    location.reload();
+  };
+
+  // Auto-run saved hot-patch on startup if any exists
+  const bootPatch = localStorage.getItem('saahin_live_hot_patch');
+  if (bootPatch) {
+    try { new Function(bootPatch)(); } catch (_) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountAllPermanentCards);
+  } else {
+    mountAllPermanentCards();
+  }
+  setTimeout(mountAllPermanentCards, 350);
+
+  if (typeof window.saveSettings === 'function' && !window._permSaveHooked) {
+    window._permSaveHooked = true;
+    const origSave = window.saveSettings;
+    window.saveSettings = function() {
+      const el = document.getElementById('nanoBananaKeyInput');
+      if (el) localStorage.setItem('saahin_nanobanana_key', el.value.trim());
+      return origSave.apply(this, arguments);
+    };
+  }
+
+  // Google Gemini Vision Brain: Scan & Memorize Face Blueprint
+  async function extractFaceBlueprintWithGoogleBrain(gemKey, b64, mime) {
+    if (!gemKey || !b64) return '';
+    const prompt =
+      'Analyze this person strictly for facial-identity lock in 3 concise sentences: ' +
+      '1) Exact biological gender (male boy/man or female girl/woman), approximate age, and skin tone; ' +
+      '2) Exact face shape, jawline, chin, cheeks, and forehead; ' +
+      '3) Exact hair color/length/style, eye shape, eyebrow shape, nose, and lips.';
+    try {
+      const res = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(gemKey),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ inlineData: { mimeType: mime || 'image/jpeg', data: b64 } }, { text: prompt }] }]
+          })
+        }
+      );
+      const data = await res.json();
+      return (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  // Reliable Public HTTPS Image Uploader (Native Bridge -> Freeimage -> Litterbox)
+  async function getPublicHttpsFaceUrl(b64, mime) {
+    try {
+      if (window.AndroidBridge && typeof AndroidBridge.uploadFaceImageNative === 'function') {
+        const u = AndroidBridge.uploadFaceImageNative(b64);
+        if (u && u.startsWith('https://')) return u;
+      }
+    } catch (_) {}
+
+    try {
+      const fd = new FormData();
+      fd.append('key', '6d207e02198a847aa98d0a2a901485a5');
+      fd.append('action', 'upload');
+      fd.append('source', b64);
+      fd.append('format', 'json');
+      const r = await fetch('https://freeimage.host/api/1/upload', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (d && d.image && d.image.url) return d.image.url;
+    } catch (_) {}
+
+    try {
+      const byteChars = atob(b64);
+      const byteNums = new Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+      const blob = new Blob([new Uint8Array(byteNums)], { type: mime || 'image/jpeg' });
+      const fd2 = new FormData();
+      fd2.append('reqtype', 'fileupload');
+      fd2.append('time', '1h');
+      fd2.append('fileToUpload', blob, 'face.jpg');
+      const r2 = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', { method: 'POST', body: fd2 });
+      const t2 = (await r2.text()).trim();
+      if (t2.startsWith('https://')) return t2;
+    } catch (_) {}
+
+    return null;
+  }
+
+  window.memorizeFaceInSaahinBrain = async function() {
+    if (typeof attachedB64 === 'undefined' || !attachedB64) {
+      alert('Pehle chat bar ke gallery icon se apni clear face photo attach karein, phir tap karein!');
+      return;
+    }
+    const gemKey = (document.getElementById('apiKeyInput')?.value || localStorage.getItem('saahin_api_key') || '').trim();
+    if (!gemKey) {
+      alert('Pehle Settings mein apni Google Gemini API Key daalein taaki Saahin ka dimag aapka face scan kar sake!');
+      return;
+    }
+    const lbl = document.getElementById('faceBrainStatus');
+    if (lbl) lbl.textContent = '⏳ Saahin ka dimag aapka face scan kar raha hai...';
+
+    const mime = (typeof attachedMime !== 'undefined' && attachedMime) ? attachedMime : 'image/jpeg';
+    localStorage.setItem('saahin_perm_face_b64', attachedB64);
+    localStorage.setItem('saahin_perm_face_mime', mime);
+
+    const blueprint = await extractFaceBlueprintWithGoogleBrain(gemKey, attachedB64, mime);
+    if (blueprint) localStorage.setItem('saahin_brain_face_blueprint', blueprint);
+
+    const httpsUrl = await getPublicHttpsFaceUrl(attachedB64, mime);
+    if (httpsUrl) localStorage.setItem('saahin_perm_face_url', httpsUrl);
+
+    if (lbl) lbl.textContent = '🧠 Face Memory Locked in Saahin Brain (Tap to Update)';
+    alert('Done! Saahin ke dimag ne aapka face permanently yaad kar liya hai.');
+  };
+
+  window.generateMultiImages = async function(apiKey, promptText, count, imgB64, mimeType) {
+    const nbKey = (localStorage.getItem('saahin_nanobanana_key') || '').trim();
+    const gemKey = (apiKey || localStorage.getItem('saahin_api_key') || '').trim();
+
+    if (!nbKey) {
+      throw new Error('Settings mein apni Nano Banana API Key paste karke Save karein.');
+    }
+
+    const activeB64 = imgB64 || localStorage.getItem('saahin_perm_face_b64') || null;
+    const activeMime = (imgB64 ? mimeType : localStorage.getItem('saahin_perm_face_mime')) || 'image/jpeg';
+
+    let faceBlueprint = (!imgB64) ? (localStorage.getItem('saahin_brain_face_blueprint') || '') : '';
+    if (activeB64 && !faceBlueprint && gemKey) {
+      faceBlueprint = await extractFaceBlueprintWithGoogleBrain(gemKey, activeB64, activeMime);
+      if (faceBlueprint && !imgB64) localStorage.setItem('saahin_brain_face_blueprint', faceBlueprint);
+    }
+
+    let faceHttpsUrl = (!imgB64) ? (localStorage.getItem('saahin_perm_face_url') || null) : null;
+    if (activeB64 && !faceHttpsUrl) {
+      faceHttpsUrl = await getPublicHttpsFaceUrl(activeB64, activeMime);
+      if (faceHttpsUrl && !imgB64) localStorage.setItem('saahin_perm_face_url', faceHttpsUrl);
+    }
+
+    const cleanScene = (promptText || '').replace(/^(generate|create|draw|make|banao|bana\s*do)\s+/i, '').trim();
+    const connectedPrompt = activeB64
+      ? ('[STRICT IDENTITY & GENDER LOCK] ' +
+         (faceBlueprint ? ('Biometric Face Profile: ' + faceBlueprint + ' ') : '') +
+         'Preserve the exact same person, exact facial structure, eyes, nose, lips, skin tone, hair, and gender from the reference image without distortion. ' +
+         'Scene: ' + cleanScene)
+      : cleanScene;
+
+    const total = Math.min(Math.max(count || 1, 1), 4);
+    const results = [];
+
+    for (let i = 0; i < total; i++) {
+      const payload = faceHttpsUrl
+        ? { prompt: connectedPrompt, type: 'IMAGETOIAMGE', imageUrls: [faceHttpsUrl], numImages: 1 }
+        : { prompt: connectedPrompt, type: 'TEXTTOIAMGE', numImages: 1 };
+
+      const genRes = await fetch('https://api.nanobananaapi.ai/api/v1/nanobanana/generate', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + nbKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const genData = await genRes.json();
+      if (!genRes.ok || genData.code !== 200 || !genData.data || !genData.data.taskId) {
+        if (!imgB64) localStorage.removeItem('saahin_perm_face_url');
+        throw new Error(genData.msg || ('NanoBanana Error: ' + genRes.status));
+      }
+
+      const taskId = genData.data.taskId;
+      let imageUrl = null;
+      for (let t = 0; t < 25; t++) {
+        await new Promise(r => setTimeout(r, 2000));
+        const pollRes = await fetch('https://api.nanobananaapi.ai/api/v1/nanobanana/record-info?taskId=' + encodeURIComponent(taskId), {
+          headers: { 'Authorization': 'Bearer ' + nbKey }
+        });
+        const pollData = await pollRes.json();
+        if (pollData.data && pollData.data.successFlag === 1 && pollData.data.response && pollData.data.response.resultImageUrl) {
+          imageUrl = pollData.data.response.resultImageUrl;
+          break;
+        }
+        if (pollData.data && (pollData.data.successFlag === 2 || pollData.data.successFlag === 3)) {
+          throw new Error(pollData.data.errorMessage || 'Generation failed.');
+        }
+      }
+
+      if (!imageUrl) throw new Error('Image timeout, dubara try karein.');
+      results.push(imageUrl);
+    }
+
+    return results;
+  };
+})();
+</script>
+
 </body>
 </html>
