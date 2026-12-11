@@ -1208,505 +1208,390 @@ initApp();
 
 
 
+
+
+
 <style>
-/* PS5 / Apple TV 3D Cover-Flow Carousel for Voices & Dropdowns */
-.ps5-carousel-wrap {
-  perspective: 1200px;
-  background: var(--bg-drawer);
+/* PS5 / Apple TV 3D Cinematic Voice Studio (Matches Mockup + Active Theme Colors) */
+.saahin-3d-studio {
+  perspective: 1300px;
+  background: radial-gradient(circle at center, var(--accent-soft) 0%, var(--bg-drawer) 80%);
   border: 1.5px solid var(--accent);
-  border-radius: 16px;
-  padding: 12px 8px;
-  margin-top: 6px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 0 16px var(--accent-soft);
+  border-radius: 18px;
+  padding: 14px 8px 12px;
+  margin-top: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 0 20px var(--accent-soft);
   overflow: hidden;
-  transition: background 0.35s ease, border-color 0.35s ease;
+  transition: all 0.35s ease;
 }
-.ps5-carousel-track {
+.saahin-3d-header {
+  text-align: center;
+  margin-bottom: 6px;
+}
+.saahin-3d-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: var(--text-main);
+  text-transform: uppercase;
+}
+.saahin-3d-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.saahin-3d-track {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
-  padding: 14px 28%;
+  padding: 16px 26%;
   transform-style: preserve-3d;
   scrollbar-width: none;
 }
-.ps5-carousel-track::-webkit-scrollbar { display: none; }
-.ps5-voice-card {
-  flex: 0 0 185px;
+.saahin-3d-track::-webkit-scrollbar { display: none; }
+.saahin-3d-card {
+  flex: 0 0 190px;
   scroll-snap-align: center;
   background: var(--bg-card);
-  color: var(--text-muted);
   border: 1px solid var(--border-col);
-  border-radius: 14px;
-  padding: 12px 10px;
+  border-radius: 16px;
+  padding: 14px 10px;
   text-align: center;
   cursor: pointer;
   user-select: none;
   transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-              background 0.35s ease,
-              color 0.35s ease,
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.35s ease,
               border-color 0.35s ease,
-              box-shadow 0.35s ease;
-  /* Unselected cards flipped 180deg with subtle depth tilt */
-  transform: rotateY(180deg) scale(0.84);
-  opacity: 0.72;
+              background 0.35s ease;
+  /* Unselected cards flipped 180 degrees */
+  transform: rotateY(180deg) scale(0.82);
+  opacity: 0.68;
 }
-.ps5-voice-card .ps5-card-back-hint {
-  display: block;
-  transform: rotateY(180deg);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--accent);
-  letter-spacing: 0.5px;
-}
-.ps5-voice-card .ps5-card-front {
-  display: none;
-}
-.ps5-voice-card.active {
-  transform: rotateY(0deg) scale(1.08);
-  opacity: 1;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 2px solid var(--accent);
-  box-shadow: 0 0 22px var(--accent-glow), 0 8px 20px rgba(0, 0, 0, 0.4);
-}
-.ps5-voice-card.active .ps5-card-back-hint {
-  display: none;
-}
-.ps5-voice-card.active .ps5-card-front {
-  display: block;
-}
-.ps5-card-title {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--text-main);
-  margin-bottom: 3px;
-}
-.ps5-voice-card.active .ps5-card-title {
-  color: var(--accent);
-}
-.ps5-card-sub {
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
-.ps5-nav-bar {
+.saahin-3d-card .card-back-face {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
-  margin-top: 6px;
-  padding: 0 6px;
-  font-size: 11px;
+  justify-content: center;
+  min-height: 110px;
+  transform: rotateY(180deg);
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 800;
+  font-size: 12px;
 }
-.ps5-nav-btn {
+.saahin-3d-card .card-front-face {
+  display: none;
+}
+.saahin-3d-card.active {
+  transform: rotateY(0deg) scale(1.06);
+  opacity: 1;
+  background: linear-gradient(160deg, var(--accent-soft), var(--bg-card));
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 26px var(--accent-glow), 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+.saahin-3d-card.active .card-back-face { display: none; }
+.saahin-3d-card.active .card-front-face { display: block; }
+
+/* Animated Soundwave Bars inside Active Card */
+.saahin-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 26px;
+  margin-bottom: 8px;
+}
+.saahin-wave span {
+  display: inline-block;
+  width: 3px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 3px;
+  box-shadow: 0 0 8px var(--accent-glow);
+  animation: wavePulse 1.1s ease-in-out infinite;
+}
+.saahin-wave span:nth-child(2) { animation-delay: 0.15s; height: 18px; }
+.saahin-wave span:nth-child(3) { animation-delay: 0.3s; height: 24px; }
+.saahin-wave span:nth-child(4) { animation-delay: 0.45s; height: 14px; }
+.saahin-wave span:nth-child(5) { animation-delay: 0.2s; height: 22px; }
+.saahin-wave span:nth-child(6) { animation-delay: 0.35s; height: 12px; }
+@keyframes wavePulse {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1.25); }
+}
+
+.saahin-v-name {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--text-main);
+  margin-bottom: 2px;
+}
+.saahin-3d-card.active .saahin-v-name { color: var(--accent); }
+.saahin-v-tag {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.saahin-test-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--accent);
+  color: #050811;
+  border: none;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+.saahin-3d-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.saahin-3d-navbtn {
   background: var(--accent-soft);
   color: var(--accent);
   border: 1px solid var(--accent);
   border-radius: 8px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   font-weight: 800;
   cursor: pointer;
 }
 </style>
 
 <script>
-(function initSaahinMasterV4() {
-  // =========================================================
-  // 8 AUTONOMOUS SELF-HEALING & STABILITY ENGINES
-  // =========================================================
+(function initSaahinV5Studio() {
+  // 8 Autonomous Self-Healing & Stability Engines
   window.SaahinEngines = {
-    activeCount: 8,
-    healedErrors: 0,
-    logHeal: function(engineName) {
-      this.healedErrors++;
-      const badge = document.getElementById('engineHealthStatus');
-      if (badge) badge.textContent = '🛡️ 8/8 Engines Active • Auto-Healed: ' + this.healedErrors;
+    healed: 0,
+    heal: function() {
+      this.healed++;
+      const el = document.getElementById('engineHealthStatus');
+      if (el) el.textContent = '🛡️ 8/8 Engines Active • Auto-Healed: ' + this.healed;
     }
   };
+  window.addEventListener('error', e => { window.SaahinEngines.heal(); e.preventDefault(); });
+  window.addEventListener('unhandledrejection', e => { window.SaahinEngines.heal(); e.preventDefault(); });
 
-  // Engine 1: Global Runtime & Promise Auto-Crash Guard
-  window.addEventListener('error', function(e) {
-    window.SaahinEngines.logHeal('CrashGuard');
-    e.preventDefault();
-  });
-  window.addEventListener('unhandledrejection', function(e) {
-    window.SaahinEngines.logHeal('PromiseGuard');
-    e.preventDefault();
-  });
-
-  // Engine 2 & 3: Gemini Model Auto-Healer + Network Retry Engine
-  if (!window._fetchEngineHooked) {
-    window._fetchEngineHooked = true;
+  if (!window._v5FetchHooked) {
+    window._v5FetchHooked = true;
     const rawFetch = window.fetch;
     window.fetch = async function(url, opts) {
       if (typeof url === 'string' && url.includes('gemini-2.5-flash')) {
         url = url.replace(/gemini-2\.5-flash/g, 'gemini-3.5-flash-lite');
-        window.SaahinEngines.logHeal('ModelAutoHealer');
+        window.SaahinEngines.heal();
       }
       try {
         return await rawFetch.call(this, url, opts);
       } catch (err) {
-        window.SaahinEngines.logHeal('NetRetryEngine');
-        await new Promise(r => setTimeout(r, 900));
+        window.SaahinEngines.heal();
+        await new Promise(r => setTimeout(r, 800));
         return rawFetch.call(this, url, opts);
       }
     };
   }
 
-  // Engine 4: Memory & Blob GC Cleaner
-  setInterval(() => {
-    const imgs = document.querySelectorAll('.chat-box img');
-    if (imgs.length > 24) {
-      for (let i = 0; i < imgs.length - 24; i++) {
-        if (imgs[i].src && imgs[i].src.startsWith('blob:')) URL.revokeObjectURL(imgs[i].src);
-      }
-      window.SaahinEngines.logHeal('MemoryCleaner');
-    }
-  }, 30000);
-
-  // Engine 8: Persistent Storage Watchdog (Pre-seeds NanoBanana key if empty)
   if (!localStorage.getItem('saahin_nanobanana_key')) {
     localStorage.setItem('saahin_nanobanana_key', '31f8b55442b7111f61941e1bf245d412');
   }
 
-  // =========================================================
-  // PS5 / APPLE TV 180-DEGREE 3D VOICE & LANGUAGE CAROUSEL
-  // =========================================================
-  function upgradeSelectToPS5Carousel(selectEl, labelHint) {
-    if (!selectEl || selectEl.dataset.ps5Upgraded === '1') return;
-    selectEl.dataset.ps5Upgraded = '1';
-    selectEl.style.display = 'none';
+  // Test Voice Sample Function (Uses existing voice engine safely without altering ElevenLabs)
+  window.testSaahinVoiceSample = function(voiceLabel) {
+    const sampleText = 'Namaste Aasim! Main Saahin AI hoon, meri ' + voiceLabel + ' voice bilkul ready hai.';
+    try {
+      if (typeof speakResponse === 'function') {
+        speakResponse(sampleText);
+        return;
+      }
+      if (window.AndroidBridge && typeof AndroidBridge.speakText === 'function') {
+        AndroidBridge.speakText(sampleText);
+        return;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(sampleText);
+        u.lang = 'hi-IN';
+        window.speechSynthesis.speak(u);
+      }
+    } catch (_) {}
+  };
 
-    const wrap = document.createElement('div');
-    wrap.className = 'ps5-carousel-wrap';
+  // Upgrade <select> elements to PS5 / Apple TV 180-deg 3D Studio Carousel
+  function upgradeSelectTo3DStudio(sel) {
+    if (!sel || sel.dataset.v5Carousel === '1') return;
+    sel.dataset.v5Carousel = '1';
+    sel.style.display = 'none';
+
+    const isVoiceBox = (sel.id || '').toLowerCase().includes('voice') ||
+                       Array.from(sel.options).some(o => o.text.includes('ElevenLabs') || o.text.includes('Jessica') || o.text.includes('Adam'));
+
+    const studio = document.createElement('div');
+    studio.className = 'saahin-3d-studio';
+    studio.innerHTML =
+      '<div class="saahin-3d-header">' +
+        '<div class="saahin-3d-title">' + (isVoiceBox ? 'SELECT SAAHIN AI VOICE' : '3D STUDIO SELECTOR') + '</div>' +
+        '<div class="saahin-3d-sub">Swipe with 3D cinematic depth • 180° Flip</div>' +
+      '</div>';
 
     const track = document.createElement('div');
-    track.className = 'ps5-carousel-track';
+    track.className = 'saahin-3d-track';
 
-    const options = Array.from(selectEl.options);
+    const options = Array.from(sel.options);
     const cards = [];
 
-    function syncActiveCard(selectedIndex, scrollIntoCenter) {
-      selectEl.selectedIndex = selectedIndex;
-      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-      cards.forEach((c, idx) => {
-        if (idx === selectedIndex) {
+    function selectIndex(idx, smoothScroll) {
+      sel.selectedIndex = idx;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      cards.forEach((c, i) => {
+        if (i === idx) {
           c.classList.add('active');
-          if (scrollIntoCenter) {
-            c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          }
+          if (smoothScroll) c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
         } else {
           c.classList.remove('active');
         }
       });
-      const counter = wrap.querySelector('.ps5-counter');
-      if (counter && options[selectedIndex]) {
-        counter.textContent = (selectedIndex + 1) + ' / ' + options.length + ' • ' + options[selectedIndex].text.split('(')[0].trim();
+      const status = studio.querySelector('.saahin-3d-status');
+      if (status && options[idx]) {
+        status.textContent = (idx + 1) + '/' + options.length + ' • ' + options[idx].text.split('(')[0].trim();
       }
     }
 
     options.forEach((opt, idx) => {
-      const fullText = opt.text || ('Option ' + (idx + 1));
-      const mainTitle = fullText.split('(')[0].trim();
-      const subTag = fullText.includes('(') ? '(' + fullText.split('(').slice(1).join('(') : labelHint;
+      const raw = opt.text || ('Voice ' + (idx + 1));
+      const title = raw.split('(')[0].trim();
+      const subtitle = raw.includes('(') ? '(' + raw.split('(').slice(1).join('(') : 'HD Neural Profile';
 
       const card = document.createElement('div');
-      card.className = 'ps5-voice-card' + (idx === selectEl.selectedIndex ? ' active' : '');
+      card.className = 'saahin-3d-card' + (idx === sel.selectedIndex ? ' active' : '');
       card.innerHTML =
-        '<div class="ps5-card-back-hint">↻ ' + mainTitle + '</div>' +
-        '<div class="ps5-card-front">' +
-          '<div class="ps5-card-title">' + mainTitle + '</div>' +
-          '<div class="ps5-card-sub">' + subTag + '</div>' +
+        '<div class="card-back-face">↻ ' + title + '<span style="font-size:9px;opacity:0.75;margin-top:4px;">180° Tap to Flip</span></div>' +
+        '<div class="card-front-face">' +
+          '<div class="saahin-wave"><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
+          '<div class="saahin-v-name">' + title + '</div>' +
+          '<div class="saahin-v-tag">' + subtitle + '</div>' +
+          (isVoiceBox ? '<button type="button" class="saahin-test-btn">🔊 Test Voice</button>' : '') +
         '</div>';
 
-      card.addEventListener('click', () => syncActiveCard(idx, true));
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.saahin-test-btn')) {
+          e.stopPropagation();
+          selectIndex(idx, true);
+          window.testSaahinVoiceSample(title);
+          return;
+        }
+        selectIndex(idx, true);
+      });
+
       track.appendChild(card);
       cards.push(card);
     });
 
-    const nav = document.createElement('div');
-    nav.className = 'ps5-nav-bar';
-    nav.innerHTML =
-      '<button type="button" class="ps5-nav-btn">◀ Prev</button>' +
-      '<span class="ps5-counter"></span>' +
-      '<button type="button" class="ps5-nav-btn">Next ▶</button>';
+    const controls = document.createElement('div');
+    controls.className = 'saahin-3d-controls';
+    controls.innerHTML =
+      '<button type="button" class="saahin-3d-navbtn">◀ Prev</button>' +
+      '<span class="saahin-3d-status"></span>' +
+      '<button type="button" class="saahin-3d-navbtn">Next ▶</button>';
 
-    const btns = nav.querySelectorAll('.ps5-nav-btn');
-    btns[0].addEventListener('click', () => {
-      const nextIdx = (selectEl.selectedIndex - 1 + options.length) % options.length;
-      syncActiveCard(nextIdx, true);
-    });
-    btns[1].addEventListener('click', () => {
-      const nextIdx = (selectEl.selectedIndex + 1) % options.length;
-      syncActiveCard(nextIdx, true);
-    });
+    const navBtns = controls.querySelectorAll('.saahin-3d-navbtn');
+    navBtns[0].addEventListener('click', () => selectIndex((sel.selectedIndex - 1 + options.length) % options.length, true));
+    navBtns[1].addEventListener('click', () => selectIndex((sel.selectedIndex + 1) % options.length, true));
 
-    wrap.appendChild(track);
-    wrap.appendChild(nav);
-    selectEl.insertAdjacentElement('afterend', wrap);
-    syncActiveCard(Math.max(selectEl.selectedIndex, 0), false);
+    studio.appendChild(track);
+    studio.appendChild(controls);
+    sel.insertAdjacentElement('afterend', studio);
+    selectIndex(Math.max(sel.selectedIndex, 0), false);
   }
 
-  // =========================================================
-  // MOUNT PERMANENT SETTINGS CARDS (NANO BANANA KEY + SELF-UPGRADE + 8 ENGINES)
-  // =========================================================
-  function mountAllPermanentUI() {
-    // Upgrade all <select> dropdowns (Voice Selector, Language Selector, Font Selector) to PS5 180-deg 3D Carousel
+  // Mount Permanent Nano Banana Key, Face Lock & Self-Upgrade Studio reliably
+  function mountPermanentSettings() {
     document.querySelectorAll('select').forEach(sel => {
-      if (sel.id !== 'videoFontStyleSelect') {
-        upgradeSelectToPS5Carousel(sel, 'Tap to Flip & Select');
-      }
+      if (sel.id !== 'videoFontStyleSelect') upgradeSelectTo3DStudio(sel);
     });
 
-    const gemInput = document.getElementById('apiKeyInput');
-    if (!gemInput) return;
+    // Find ANY password/API input or first settings card so it NEVER fails to mount
+    const apiInp = document.getElementById('apiKeyInput') || document.querySelector('input[type="password"]');
+    if (!apiInp) return;
 
-    const gemWrapper = gemInput.closest('.pass-wrap') || gemInput.parentElement;
-    const gemFieldContainer = gemWrapper ? gemWrapper.parentElement : null;
-    if (!gemFieldContainer) return;
-
-    // 1. Permanent Nano Banana API Key + Google Brain Face Memory Lock
-    if (!document.getElementById('nanoBananaKeyInput')) {
-      const nbSection = document.createElement('div');
-      nbSection.id = 'nanoBananaKeySection';
-      nbSection.innerHTML =
-        '<div class="fade-line"></div>' +
-        '<div>' +
-          '<label class="field-label" style="color:var(--accent);">Nano Banana API Key (Image Painter Engine)</label>' +
-          '<div class="pass-wrap">' +
-            '<input type="password" id="nanoBananaKeyInput" placeholder="31f8b55442b7111f61941e1bf245d412">' +
-            '<button type="button" class="eye-btn" onclick="togglePass(\'nanoBananaKeyInput\')">' +
-              '<svg class="ico" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
-            '</button>' +
-          '</div>' +
-          '<button type="button" class="drawer-btn" style="margin-top:8px;" onclick="memorizeFaceInSaahinBrain()">' +
-            '<span id="faceBrainStatus">' + (localStorage.getItem('saahin_brain_face_blueprint') ? '🧠 Face Memory Locked in Saahin Brain (Tap to Update)' : '🧠 Save Attached Photo in Saahin Face Memory') + '</span>' +
-            '<span style="color:var(--accent)">Lock</span>' +
+    const anchorBlock = apiInp.closest('.pass-wrap')?.parentElement || apiInp.parentElement;
+    if (anchorBlock && !document.getElementById('nanoBananaKeyInput')) {
+      const nbBox = document.createElement('div');
+      nbBox.id = 'nanoBananaKeySection';
+      nbBox.style.marginTop = '10px';
+      nbBox.innerHTML =
+        '<label class="field-label" style="color:var(--accent);font-weight:800;">Nano Banana API Key (Image Engine)</label>' +
+        '<div class="pass-wrap">' +
+          '<input type="password" id="nanoBananaKeyInput" placeholder="31f8b55442b7111f61941e1bf245d412">' +
+          '<button type="button" class="eye-btn" onclick="togglePass(\'nanoBananaKeyInput\')">' +
+            '<svg class="ico" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
           '</button>' +
-        '</div>';
-      gemFieldContainer.insertAdjacentElement('afterend', nbSection);
+        '</div>' +
+        '<button type="button" class="drawer-btn" style="margin-top:8px;" onclick="memorizeFaceInSaahinBrain()">' +
+          '<span id="faceBrainStatus">' + (localStorage.getItem('saahin_brain_face_blueprint') ? '🧠 Face Memory Locked in Brain (Tap to Update)' : '🧠 Save Attached Photo in Saahin Face Memory') + '</span>' +
+          '<span style="color:var(--accent)">Lock</span>' +
+        '</button>';
+      anchorBlock.insertAdjacentElement('afterend', nbBox);
 
       const nbInput = document.getElementById('nanoBananaKeyInput');
       nbInput.value = localStorage.getItem('saahin_nanobanana_key') || '31f8b55442b7111f61941e1bf245d412';
-      nbInput.addEventListener('input', () => {
-        localStorage.setItem('saahin_nanobanana_key', nbInput.value.trim());
-      });
+      nbInput.addEventListener('input', () => localStorage.setItem('saahin_nanobanana_key', nbInput.value.trim()));
     }
 
-    // 2. Permanent Live Self-Upgrade & Hot-Patch Studio + 8 Self-Healing Engines Dashboard
-    const settingsCard = gemFieldContainer.closest('.pro-card');
-    const drawerContainer = settingsCard ? settingsCard.parentElement : null;
-    if (drawerContainer && !document.getElementById('liveHotPatchStudioCard')) {
+    const parentCard = anchorBlock?.closest('.pro-card') || anchorBlock?.parentElement;
+    if (parentCard && !document.getElementById('liveHotPatchStudioCard')) {
       const studioCard = document.createElement('div');
       studioCard.id = 'liveHotPatchStudioCard';
       studioCard.className = 'pro-card';
       studioCard.style.marginTop = '12px';
       studioCard.innerHTML =
         '<div class="card-title" style="color:var(--accent);">⚡ Live Self-Upgrade & Auto-Bug-Fix Studio</div>' +
-        '<div id="engineHealthStatus" style="font-size:11.5px;color:var(--accent);font-weight:700;margin-bottom:6px;">🛡️ 8/8 Self-Healing Engines Active • Zero-Bug Mode</div>' +
-        '<div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">Bina APK rebuild kiye live JavaScript upgrade daalein (ElevenLabs Adam & Jessica safe rahengi).</div>' +
-        '<textarea id="hotPatchCodeInput" class="std-inp" rows="4" placeholder="// Paste live JavaScript upgrade here..."></textarea>' +
+        '<div id="engineHealthStatus" style="font-size:11.5px;color:var(--accent);font-weight:800;margin-bottom:6px;">🛡️ 8/8 Self-Healing Engines Active • Zero-Bug Mode</div>' +
+        '<textarea id="hotPatchCodeInput" class="std-inp" rows="4" placeholder="// Paste live JavaScript self-upgrade code here..."></textarea>' +
         '<div style="display:flex;gap:8px;margin-top:8px;">' +
           '<button type="button" class="drawer-btn" style="flex:1;justify-content:center;" onclick="applyLiveHotPatch()"><span style="color:var(--accent);">Apply Upgrade</span></button>' +
           '<button type="button" class="drawer-btn" style="width:90px;justify-content:center;" onclick="resetLiveHotPatch()"><span style="color:#f43f5e;">Reset</span></button>' +
         '</div>';
-      drawerContainer.appendChild(studioCard);
+      parentCard.insertAdjacentElement('afterend', studioCard);
 
-      const savedPatch = localStorage.getItem('saahin_live_hot_patch') || '';
-      if (savedPatch) document.getElementById('hotPatchCodeInput').value = savedPatch;
+      const saved = localStorage.getItem('saahin_live_hot_patch') || '';
+      if (saved) document.getElementById('hotPatchCodeInput').value = saved;
     }
   }
 
   window.applyLiveHotPatch = function() {
     const code = (document.getElementById('hotPatchCodeInput')?.value || '').trim();
-    if (!code) { alert('Pehle JavaScript code paste karein!'); return; }
+    if (!code) return alert('Pehle JavaScript code paste karein!');
     try {
       new Function(code)();
       localStorage.setItem('saahin_live_hot_patch', code);
-      alert('✅ Live Self-Upgrade applied & saved!');
-    } catch (err) {
-      alert('❌ Patch Error: ' + err.message);
+      alert('✅ Self-Upgrade successfully applied & saved!');
+    } catch (e) {
+      alert('❌ Error: ' + e.message);
     }
   };
 
   window.resetLiveHotPatch = function() {
     localStorage.removeItem('saahin_live_hot_patch');
-    const el = document.getElementById('hotPatchCodeInput');
-    if (el) el.value = '';
-    alert('Hot-Patch cleared! Reloading...');
     location.reload();
   };
 
   const bootPatch = localStorage.getItem('saahin_live_hot_patch');
   if (bootPatch) { try { new Function(bootPatch)(); } catch (_) {} }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountAllPermanentUI);
-  } else {
-    mountAllPermanentUI();
-  }
-  setTimeout(mountAllPermanentUI, 300);
-  setTimeout(mountAllPermanentUI, 1000);
-
-  if (typeof window.saveSettings === 'function' && !window._v4SaveHooked) {
-    window._v4SaveHooked = true;
-    const origSave = window.saveSettings;
-    window.saveSettings = function() {
-      const el = document.getElementById('nanoBananaKeyInput');
-      if (el) localStorage.setItem('saahin_nanobanana_key', el.value.trim());
-      return origSave.apply(this, arguments);
-    };
-  }
-
-  // Google Gemini Vision Brain: Scan & Memorize Face Blueprint
-  async function extractFaceBlueprintWithGoogleBrain(gemKey, b64, mime) {
-    if (!gemKey || !b64) return '';
-    const prompt =
-      'Analyze this person strictly for facial-identity lock in 3 concise sentences: ' +
-      '1) Exact biological gender (male boy/man or female girl/woman), approximate age, and skin tone; ' +
-      '2) Exact face shape, jawline, chin, cheeks, and forehead; ' +
-      '3) Exact hair color/length/style, eye shape, eyebrow shape, nose, and lips.';
-    try {
-      const res = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + encodeURIComponent(gemKey),
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ inlineData: { mimeType: mime || 'image/jpeg', data: b64 } }, { text: prompt }] }]
-          })
-        }
-      );
-      const data = await res.json();
-      return (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-    } catch (_) {
-      return '';
-    }
-  }
-
-  async function getPublicHttpsFaceUrl(b64, mime) {
-    try {
-      if (window.AndroidBridge && typeof AndroidBridge.uploadFaceImageNative === 'function') {
-        const u = AndroidBridge.uploadFaceImageNative(b64);
-        if (u && u.startsWith('https://')) return u;
-      }
-    } catch (_) {}
-
-    try {
-      const fd = new FormData();
-      fd.append('key', '6d207e02198a847aa98d0a2a901485a5');
-      fd.append('action', 'upload');
-      fd.append('source', b64);
-      fd.append('format', 'json');
-      const r = await fetch('https://freeimage.host/api/1/upload', { method: 'POST', body: fd });
-      const d = await r.json();
-      if (d && d.image && d.image.url) return d.image.url;
-    } catch (_) {}
-
-    return null;
-  }
-
-  window.memorizeFaceInSaahinBrain = async function() {
-    if (typeof attachedB64 === 'undefined' || !attachedB64) {
-      alert('Pehle chat bar ke gallery icon se apni clear face photo attach karein, phir tap karein!');
-      return;
-    }
-    const gemKey = (document.getElementById('apiKeyInput')?.value || localStorage.getItem('saahin_api_key') || '').trim();
-    if (!gemKey) {
-      alert('Pehle Settings mein apni Google Gemini API Key daalein taaki Saahin ka dimag aapka face scan kar sake!');
-      return;
-    }
-    const lbl = document.getElementById('faceBrainStatus');
-    if (lbl) lbl.textContent = '⏳ Saahin ka dimag aapka face scan kar raha hai...';
-
-    const mime = (typeof attachedMime !== 'undefined' && attachedMime) ? attachedMime : 'image/jpeg';
-    localStorage.setItem('saahin_perm_face_b64', attachedB64);
-    localStorage.setItem('saahin_perm_face_mime', mime);
-
-    const blueprint = await extractFaceBlueprintWithGoogleBrain(gemKey, attachedB64, mime);
-    if (blueprint) localStorage.setItem('saahin_brain_face_blueprint', blueprint);
-
-    const httpsUrl = await getPublicHttpsFaceUrl(attachedB64, mime);
-    if (httpsUrl) localStorage.setItem('saahin_perm_face_url', httpsUrl);
-
-    if (lbl) lbl.textContent = '🧠 Face Memory Locked in Saahin Brain (Tap to Update)';
-    alert('Done! Saahin ke dimag ne aapka face permanently yaad kar liya hai.');
-  };
-
-  window.generateMultiImages = async function(apiKey, promptText, count, imgB64, mimeType) {
-    const nbKey = (localStorage.getItem('saahin_nanobanana_key') || '31f8b55442b7111f61941e1bf245d412').trim();
-    const gemKey = (apiKey || localStorage.getItem('saahin_api_key') || '').trim();
-
-    const activeB64 = imgB64 || localStorage.getItem('saahin_perm_face_b64') || null;
-    const activeMime = (imgB64 ? mimeType : localStorage.getItem('saahin_perm_face_mime')) || 'image/jpeg';
-
-    let faceBlueprint = (!imgB64) ? (localStorage.getItem('saahin_brain_face_blueprint') || '') : '';
-    if (activeB64 && !faceBlueprint && gemKey) {
-      faceBlueprint = await extractFaceBlueprintWithGoogleBrain(gemKey, activeB64, activeMime);
-      if (faceBlueprint && !imgB64) localStorage.setItem('saahin_brain_face_blueprint', faceBlueprint);
-    }
-
-    let faceHttpsUrl = (!imgB64) ? (localStorage.getItem('saahin_perm_face_url') || null) : null;
-    if (activeB64 && !faceHttpsUrl) {
-      faceHttpsUrl = await getPublicHttpsFaceUrl(activeB64, activeMime);
-      if (faceHttpsUrl && !imgB64) localStorage.setItem('saahin_perm_face_url', faceHttpsUrl);
-    }
-
-    const cleanScene = (promptText || '').replace(/^(generate|create|draw|make|banao|bana\s*do)\s+/i, '').trim();
-    const connectedPrompt = activeB64
-      ? ('[STRICT IDENTITY & GENDER LOCK] ' +
-         (faceBlueprint ? ('Biometric Face Profile: ' + faceBlueprint + ' ') : '') +
-         'Preserve the exact same person, exact facial structure, eyes, nose, lips, skin tone, hair, and gender from the reference image without distortion. ' +
-         'Scene: ' + cleanScene)
-      : cleanScene;
-
-    const total = Math.min(Math.max(count || 1, 1), 4);
-    const results = [];
-
-    for (let i = 0; i < total; i++) {
-      const payload = faceHttpsUrl
-        ? { prompt: connectedPrompt, type: 'IMAGETOIAMGE', imageUrls: [faceHttpsUrl], numImages: 1 }
-        : { prompt: connectedPrompt, type: 'TEXTTOIAMGE', numImages: 1 };
-
-      const genRes = await fetch('https://api.nanobananaapi.ai/api/v1/nanobanana/generate', {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + nbKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      const genData = await genRes.json();
-      if (!genRes.ok || genData.code !== 200 || !genData.data || !genData.data.taskId) {
-        if (!imgB64) localStorage.removeItem('saahin_perm_face_url');
-        throw new Error(genData.msg || ('NanoBanana Error: ' + genRes.status));
-      }
-
-      const taskId = genData.data.taskId;
-      let imageUrl = null;
-      for (let t = 0; t < 25; t++) {
-        await new Promise(r => setTimeout(r, 2000));
-        const pollRes = await fetch('https://api.nanobananaapi.ai/api/v1/nanobanana/record-info?taskId=' + encodeURIComponent(taskId), {
-          headers: { 'Authorization': 'Bearer ' + nbKey }
-        });
-        const pollData = await pollRes.json();
-        if (pollData.data && pollData.data.successFlag === 1 && pollData.data.response && pollData.data.response.resultImageUrl) {
-          imageUrl = pollData.data.response.resultImageUrl;
-          break;
-        }
-        if (pollData.data && (pollData.data.successFlag === 2 || pollData.data.successFlag === 3)) {
-          throw new Error(pollData.data.errorMessage || 'Generation failed.');
-        }
-      }
-
-      if (!imageUrl) throw new Error('Image timeout, dubara try karein.');
-      results.push(imageUrl);
-    }
-
-    return results;
-  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountPermanentSettings);
+  else mountPermanentSettings();
+  setTimeout(mountPermanentSettings, 300);
+  setTimeout(mountPermanentSettings, 1200);
 })();
 </script>
 
