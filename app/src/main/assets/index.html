@@ -170,7 +170,7 @@
     <div class="pro-card">
       <div class="card-title">1. API Keys &amp; Personal Profile</div>
       <div>
-        <label class="field-label">Gemini API Key (Model: gemini-2.5-flash)</label>
+        <label class="field-label">Gemini API Key (Model: gemini-3.5-flash-lite)</label>
         <div class="pass-wrap">
           <input type="password" id="apiKeyInput" placeholder="Paste your AIzaSy... Gemini key">
           <button type="button" class="eye-btn" onclick="togglePass('apiKeyInput')">
@@ -602,7 +602,7 @@ async function generateMultiImages(apiKey, promptText, count, imgB64, mimeType) 
 
   if (imgB64) {
     try {
-      const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+      const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -725,7 +725,7 @@ Actions (reply ke bilkul end mein lagao):
       return { role: m.role === 'user' ? 'user' : 'model', parts: p };
     });
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1060,7 +1060,7 @@ initApp();
     }
   };
 
-  // 2. Official Google Nano Banana (gemini-2.5-flash-image) using existing AIzaSy Gemini API Key
+  // 2. Official Google Nano Banana (gemini-3.5-flash-lite-image) using existing AIzaSy Gemini API Key
   const origGenMulti = window.generateMultiImages;
   window.generateMultiImages = async function(apiKey, promptText, count, imgB64, mimeType) {
     const key = (apiKey || localStorage.getItem('saahin_api_key') || '').trim();
@@ -1084,7 +1084,7 @@ initApp();
       }
       parts.push({ text: cleanPrompt });
 
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=' + encodeURIComponent(key), {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite-image:generateContent?key=' + encodeURIComponent(key), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1324,7 +1324,7 @@ initApp();
       '3) Exact hair color/length/style, eye shape, eyebrow shape, nose, and lips.';
     try {
       const res = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(gemKey),
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + encodeURIComponent(gemKey),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
