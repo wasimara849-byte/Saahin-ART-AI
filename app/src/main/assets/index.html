@@ -170,7 +170,7 @@
     <div class="pro-card">
       <div class="card-title">1. API Keys &amp; Personal Profile</div>
       <div>
-        <label class="field-label">Gemini API Key (Model: gemini-3.5-flash-lite)</label>
+        <label class="field-label">Gemini API Key (Model: gemini-2.5-flash)</label>
         <div class="pass-wrap">
           <input type="password" id="apiKeyInput" placeholder="Paste your AIzaSy... Gemini key">
           <button type="button" class="eye-btn" onclick="togglePass('apiKeyInput')">
@@ -589,7 +589,7 @@ async function generateMultiImages(apiKey, promptText, count, imgB64, mimeType) 
 
   if (imgB64) {
     try {
-      const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
+      const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -712,7 +712,7 @@ Actions (reply ke bilkul end mein lagao):
       return { role: m.role === 'user' ? 'user' : 'model', parts: p };
     });
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1017,5 +1017,93 @@ window.addEventListener('focus', refreshSecurityStatuses);
 setInterval(() => { if (document.getElementById('settingsModal').classList.contains('open')) refreshSecurityStatuses(); }, 1200);
 initApp();
 </script>
+
+<script>
+(function() {
+  // 1. Live Tracking Camera Vision (uses msgInput + visible floating camera preview)
+  const origLiveCam = window.openLiveTrackingCamera;
+  window.openLiveTrackingCamera = function() {
+    if (typeof toggleSettings === 'function') toggleSettings(false);
+    const inp = document.getElementById('msgInput');
+    if (inp) inp.placeholder = 'Live Camera Vision Active — Saamne dikh rahi cheez ke baare mein poochhein...';
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(stream => {
+        let vid = document.getElementById('liveTrackVid');
+        if (!vid) {
+          vid = document.createElement('video');
+          vid.id = 'liveTrackVid';
+          vid.autoplay = true;
+          vid.playsInline = true;
+          vid.muted = true;
+          vid.style.cssText = 'position:fixed;top:64px;right:12px;width:130px;height:175px;border-radius:14px;border:2px solid var(--accent, #38bdf8);object-fit:cover;z-index:9999;background:#000;';
+          document.body.appendChild(vid);
+        }
+        vid.srcObject = stream;
+      }).catch(err => {
+        alert('Camera permission allow karein: ' + (err && err.message ? err.message : 'Blocked'));
+      });
+    } else if (typeof origLiveCam === 'function') {
+      origLiveCam();
+    }
+  };
+
+  // 2. Official Google Nano Banana (gemini-2.5-flash-image) using existing AIzaSy Gemini API Key
+  const origGenMulti = window.generateMultiImages;
+  window.generateMultiImages = async function(apiKey, promptText, count, imgB64, mimeType) {
+    const key = (apiKey || localStorage.getItem('saahin_api_key') || '').trim();
+    if (!key) {
+      throw new Error('Settings mein apni Gemini API Key (AIzaSy...) paste karke Save karein.');
+    }
+
+    const cleanPrompt = (promptText || '').replace(/^(generate|create|draw|make|banao|bana\s*do)\s+/i, '').trim();
+    const total = Math.min(Math.max(count || 1, 1), 4);
+    const results = [];
+
+    for (let i = 0; i < total; i++) {
+      const parts = [];
+      if (imgB64) {
+        parts.push({
+          inlineData: {
+            mimeType: mimeType || 'image/jpeg',
+            data: imgB64
+          }
+        });
+      }
+      parts.push({ text: cleanPrompt });
+
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=' + encodeURIComponent(key), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: parts }],
+          generationConfig: {
+            responseModalities: ['IMAGE']
+          }
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        if (typeof origGenMulti === 'function') {
+          return origGenMulti.apply(this, arguments);
+        }
+        throw new Error((data.error && data.error.message) || ('Nano Banana API error (' + res.status + ')'));
+      }
+
+      const candParts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+      const imgPart = candParts.find(p => p.inlineData && p.inlineData.data);
+      if (!imgPart) {
+        throw new Error('Nano Banana ne image return nahi ki, prompt thoda change karke try karein.');
+      }
+
+      const outMime = imgPart.inlineData.mimeType || 'image/png';
+      results.push('data:' + outMime + ';base64,' + imgPart.inlineData.data);
+    }
+
+    return results;
+  };
+})();
+</script>
+
 </body>
 </html>

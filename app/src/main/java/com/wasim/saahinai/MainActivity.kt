@@ -119,6 +119,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
                 return true
             }
+
+            override fun onPermissionRequest(request: android.webkit.PermissionRequest?) {
+                runOnUiThread {
+                    request?.grant(request.resources)
+                }
+            }
         }
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         webView.loadUrl("file:///android_asset/index.html")
