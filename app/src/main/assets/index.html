@@ -224,6 +224,19 @@
         <span>Open Live Tracking Camera Vision</span>
         <span style="color:var(--accent)">Live</span>
       </button>
+      <div class="fade-line"></div>
+      <div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:6px;">🎬 AI Video Subtitle Studio</div>
+      <input type="text" id="videoSubtitleInput" placeholder="Video mein lagane ke liye subtitle likhein..." style="width:100%;margin-bottom:6px;">
+      <select id="videoFontStyleSelect" style="width:100%;margin-bottom:8px;">
+        <option value="cinematic">✨ Cinematic Gold Bold (Impact + Glow)</option>
+        <option value="neon">⚡ Neon Cyber Glow (Electric Cyan)</option>
+        <option value="vlog">🔥 Viral Vlog Pop (Bold White + Stroke)</option>
+        <option value="rose">🌸 Rose Elegance Serif (Georgia Italic)</option>
+      </select>
+      <button class="drawer-btn" onclick="renderEditedVideoWithSubtitles()">
+        <span>Render & Save Video with Subtitles</span>
+        <span style="color:var(--accent)">HD</span>
+      </button>
     </div>
 
     <div class="pro-card">
@@ -937,7 +950,7 @@ function onBioEnrollDone(ok, msg) {
 }
 function openLiveTrackingCamera() {
   toggleSettings();
-  const inp = document.getElementById('userInput');
+  const inp = document.getElementById('msgInput');
   if (inp) inp.placeholder = 'Live Camera Vision Active — Saamne dikh rahi cheez ke baare mein poochhein...';
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(stream => {

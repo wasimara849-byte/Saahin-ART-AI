@@ -126,6 +126,23 @@ class SaahinAccessibilityService : AccessibilityService() {
         }, 650)
     }
 
+    fun startInAppNavigation(destination: String) {
+        try {
+            val geoUri = android.net.Uri.parse("google.navigation:q=" + android.net.Uri.encode(destination))
+            val mapIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, geoUri).apply {
+                setPackage("com.google.android.apps.maps")
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(mapIntent)
+            Handler(Looper.getMainLooper()).postDelayed({
+                tapNodeByText("Start")
+            }, 2600)
+        } catch (_: Exception) {
+            tapNodeByText("Directions")
+            Handler(Looper.getMainLooper()).postDelayed({ tapNodeByText("Start") }, 1200)
+        }
+    }
+
     fun performScreenCommand(command: String, arg: String = "") {
         val c = command.lowercase().trim()
         val a = arg.trim()
@@ -137,7 +154,16 @@ class SaahinAccessibilityService : AccessibilityService() {
             c.contains("zoom_in") -> performPinchZoom(true)
             c.contains("zoom_out") -> performPinchZoom(false)
             c == "back" || c == "home" || c == "recents" || c == "notifications" -> performNavAction(c)
-            c.contains("quality") -> setVideoQuality(a.ifEmpty { "720p" })
+            c.contains("quality") -> {
+                val qLabel = when {
+                    (a + c).lowercase().contains("decrease") || (a + c).lowercase().contains("low") || (a + c).lowercase().contains("ghata") -> "360p"
+                    (a + c).lowercase().contains("increase") || (a + c).lowercase().contains("high") || (a + c).lowercase().contains("badha") -> "1080p"
+                    a.isNotEmpty() -> a
+                    else -> "720p"
+                }
+                setVideoQuality(qLabel)
+            }
+            c.contains("navigate") || c.contains("navigation") || c.contains("direction") -> startInAppNavigation(a.ifEmpty { c })
             c.contains("tap") && a.contains(",") -> {
                 val p = a.split(",")
                 if (p.size == 2) tapAt(p[0].toFloatOrNull() ?: 500f, p[1].toFloatOrNull() ?: 500f)
