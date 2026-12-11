@@ -1118,5 +1118,91 @@ initApp();
 })();
 </script>
 
+
+<script>
+(function() {
+  async function uploadFaceReliable(b64, mime) {
+    // 1. Native Android Kotlin Uploader (Zero WebView CORS restriction)
+    try {
+      if (window.AndroidBridge && typeof AndroidBridge.uploadFaceImageNative === 'function') {
+        const nativeUrl = AndroidBridge.uploadFaceImageNative(b64);
+        if (nativeUrl && nativeUrl.startsWith('https://')) return nativeUrl;
+      }
+    } catch (_) {}
+
+    // 2. CORS-friendly freeimage.host fallback
+    try {
+      const fd = new FormData();
+      fd.append('key', '6d207e02198a847aa98d0a2a901485a5');
+      fd.append('action', 'upload');
+      fd.append('source', b64);
+      fd.append('format', 'json');
+      const r = await fetch('https://freeimage.host/api/1/upload', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (d && d.image && d.image.url) return d.image.url;
+    } catch (_) {}
+
+    return null;
+  }
+
+  const prevGen = window.generateMultiImages;
+  window.generateMultiImages = async function(apiKey, promptText, count, imgB64, mimeType) {
+    const nbKey = (localStorage.getItem('saahin_nanobanana_key') || '').trim();
+    const activeFaceB64 = imgB64 || localStorage.getItem('saahin_perm_face_b64') || null;
+    const activeFaceMime = (imgB64 ? mimeType : localStorage.getItem('saahin_perm_face_mime')) || 'image/jpeg';
+
+    if (nbKey && !nbKey.startsWith('AIza') && activeFaceB64) {
+      let url = (!imgB64) ? localStorage.getItem('saahin_perm_face_url') : null;
+      if (!url) {
+        url = await uploadFaceReliable(activeFaceB64, activeFaceMime);
+        if (url && !imgB64) localStorage.setItem('saahin_perm_face_url', url);
+      }
+      if (!url) {
+        throw new Error('Reference photo upload nahi ho payi — internet connection check karke dubara try karein.');
+      }
+
+      const cleanPrompt = 'Keep the EXACT SAME PERSON, exact same face, eyes, nose, lips, skin tone, hair, and gender from the reference image without altering facial identity. Scene: ' +
+        (promptText || '').replace(/^(generate|create|draw|make|banao|bana\s*do)\s+/i, '').trim();
+
+      const results = [];
+      const total = Math.min(Math.max(count || 1, 1), 4);
+      for (let i = 0; i < total; i++) {
+        const genRes = await fetch('https://api.nanobananaapi.ai/api/v1/nanobanana/generate', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + nbKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: cleanPrompt, type: 'IMAGETOIAMGE', imageUrls: [url], numImages: 1 })
+        });
+        const genData = await genRes.json();
+        if (!genRes.ok || genData.code !== 200 || !genData.data || !genData.data.taskId) {
+          throw new Error(genData.msg || ('NanoBanana Error: ' + genRes.status));
+        }
+        const taskId = genData.data.taskId;
+        let imageUrl = null;
+        for (let t = 0; t < 25; t++) {
+          await new Promise(r => setTimeout(r, 2000));
+          const pollRes = await fetch('https://api.nanobananaapi.ai/api/v1/nanobanana/record-info?taskId=' + encodeURIComponent(taskId), {
+            headers: { 'Authorization': 'Bearer ' + nbKey }
+          });
+          const pollData = await pollRes.json();
+          if (pollData.data && pollData.data.successFlag === 1 && pollData.data.response && pollData.data.response.resultImageUrl) {
+            imageUrl = pollData.data.response.resultImageUrl;
+            break;
+          }
+          if (pollData.data && (pollData.data.successFlag === 2 || pollData.data.successFlag === 3)) {
+            throw new Error(pollData.data.errorMessage || 'Generation failed.');
+          }
+        }
+        if (!imageUrl) throw new Error('Image timeout, dubara try karein.');
+        results.push(imageUrl);
+      }
+      return results;
+    }
+
+    if (typeof prevGen === 'function') return prevGen.apply(this, arguments);
+    throw new Error('Settings mein Nano Banana API Key paste karke Save karein.');
+  };
+})();
+</script>
+
 </body>
 </html>

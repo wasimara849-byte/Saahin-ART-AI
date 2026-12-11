@@ -422,7 +422,33 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
-        fun toggleTorch(enable: Boolean) {
+        fun uploadFaceImageNative(base64Data: String): String {
+        return try {
+            val boundary = "----SaahinBoundary" + System.currentTimeMillis()
+            val bytes = android.util.Base64.decode(base64Data, android.util.Base64.DEFAULT)
+            val url = java.net.URL("https://litterbox.catbox.moe/resources/internals/api.php")
+            val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 15000
+                readTimeout = 20000
+                setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            }
+            java.io.DataOutputStream(conn.outputStream).use { out ->
+                out.writeBytes("--$boundary\r\nContent-Disposition: form-data; name=\"reqtype\"\r\n\r\nfileupload\r\n")
+                out.writeBytes("--$boundary\r\nContent-Disposition: form-data; name=\"time\"\r\n\r\n1h\r\n")
+                out.writeBytes("--$boundary\r\nContent-Disposition: form-data; name=\"fileToUpload\"; filename=\"face.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n")
+                out.write(bytes)
+                out.writeBytes("\r\n--$boundary--\r\n")
+                out.flush()
+            }
+            val resp = conn.inputStream.bufferedReader().readText().trim()
+            if (resp.startsWith("https://")) resp else ""
+        } catch (_: Exception) { "" }
+    }
+
+    @JavascriptInterface
+    fun toggleTorch(enable: Boolean) {
             try {
                 val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
                 val camId = cm.cameraIdList.firstOrNull() ?: return
