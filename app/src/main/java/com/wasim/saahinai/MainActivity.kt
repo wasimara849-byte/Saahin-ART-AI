@@ -127,7 +127,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
-        webView.loadUrl("file:///android_asset/index.html")
+        webView.clearCache(true)
+        loadUrl("file:///android_asset/index.html")
     }
 
     private fun requestAppPermissions() {
