@@ -1217,15 +1217,18 @@ initApp();
 
 
 
+
+
+
 <style>
-/* PS5 / Apple TV 3D Cinematic Voice Studio (Syncs with Active Theme Colors) */
+/* PS5 / Apple TV 180-deg 3D Cinematic Voice Carousel (Active Theme Color Synced) */
 .saahin-3d-studio {
   perspective: 1300px;
   background: radial-gradient(circle at center, var(--accent-soft, rgba(56,189,248,0.16)) 0%, var(--bg-drawer, #0b1120) 85%);
   border: 1.5px solid var(--accent, #38bdf8);
   border-radius: 18px;
   padding: 14px 8px 12px;
-  margin: 10px 0;
+  margin: 8px 0 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 0 20px var(--accent-soft, rgba(56,189,248,0.15));
   overflow: hidden;
   transition: all 0.35s ease;
@@ -1246,11 +1249,11 @@ initApp();
   border-radius: 16px; padding: 14px 10px; text-align: center;
   cursor: pointer; user-select: none; transform-style: preserve-3d;
   transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
-  transform: rotateY(180deg) scale(0.82); opacity: 0.68;
+  transform: rotateY(180deg) scale(0.82); opacity: 0.72;
 }
 .saahin-3d-card .card-back-face {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-height: 110px; transform: rotateY(180deg); color: var(--accent, #38bdf8); font-weight: 800; font-size: 12px;
+  min-height: 112px; transform: rotateY(180deg); color: var(--accent, #38bdf8); font-weight: 800; font-size: 12px;
 }
 .saahin-3d-card .card-front-face { display: none; }
 .saahin-3d-card.active {
@@ -1276,12 +1279,12 @@ initApp();
 .saahin-test-btn {
   display: inline-flex; align-items: center; gap: 5px;
   background: var(--accent, #38bdf8); color: #050811; border: none;
-  border-radius: 20px; padding: 5px 12px; font-size: 11px; font-weight: 800; cursor: pointer;
+  border-radius: 20px; padding: 5px 13px; font-size: 11px; font-weight: 900; cursor: pointer;
 }
 .saahin-3d-controls { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 0; font-size: 11px; font-weight: 800; color: var(--accent, #38bdf8); }
 .saahin-3d-navbtn { background: var(--accent-soft, rgba(56,189,248,0.15)); color: var(--accent, #38bdf8); border: 1px solid var(--accent, #38bdf8); border-radius: 8px; padding: 5px 11px; font-weight: 800; cursor: pointer; }
 
-/* Live Engine Diagnostics Modal */
+/* Live 8-Engine Diagnostics Popup */
 #saahinEngineModal {
   position: fixed; inset: 0; z-index: 999999; background: rgba(2, 6, 23, 0.88);
   display: none; align-items: center; justify-content: center; padding: 16px;
@@ -1312,7 +1315,7 @@ initApp();
 </div>
 
 <script>
-(function initSaahinV6Complete() {
+(function initSaahinV7Exact() {
   if (!localStorage.getItem('saahin_nanobanana_key')) {
     localStorage.setItem('saahin_nanobanana_key', '31f8b55442b7111f61941e1bf245d412');
   }
@@ -1321,39 +1324,23 @@ initApp();
   window.addEventListener('error', e => { window.SaahinEngineRegistry.healedCount++; e.preventDefault(); });
   window.addEventListener('unhandledrejection', e => { window.SaahinEngineRegistry.healedCount++; e.preventDefault(); });
 
-  if (!window._v6FetchHooked) {
-    window._v6FetchHooked = true;
-    const rawFetch = window.fetch;
-    window.fetch = async function(url, opts) {
-      if (typeof url === 'string' && url.includes('gemini-2.5-flash')) {
-        url = url.replace(/gemini-2\.5-flash/g, 'gemini-3.5-flash-lite');
-        window.SaahinEngineRegistry.healedCount++;
-      }
-      try {
-        return await rawFetch.call(this, url, opts);
-      } catch (err) {
-        window.SaahinEngineRegistry.healedCount++;
-        await new Promise(r => setTimeout(r, 800));
-        return rawFetch.call(this, url, opts);
-      }
-    };
-  }
-
+  // 1. Live "show me engines" Diagnostics Function
   window.showSaahinEnginesDashboard = function() {
     const gemKey = (document.getElementById('apiKeyInput')?.value || localStorage.getItem('saahin_api_key') || '').trim();
     const nbKey = (document.getElementById('nanoBananaKeyInput')?.value || localStorage.getItem('saahin_nanobanana_key') || '').trim();
+    const elevenKey = (document.getElementById('elevenKeyInput')?.value || localStorage.getItem('saahin_eleven_key') || '').trim();
     const faceSaved = !!localStorage.getItem('saahin_brain_face_blueprint');
     const nativeBridgeOk = !!(window.AndroidBridge && typeof AndroidBridge.uploadFaceImageNative === 'function');
 
     const checks = [
-      { name: '1. Gemini Brain Engine (3.5-flash-lite)', ok: !!gemKey, msg: gemKey ? 'WORKING (API Key Connected)' : 'NOT WORKING (Settings mein Gemini Key daalein)' },
+      { name: '1. Gemini 3.5 Brain Engine', ok: !!gemKey, msg: gemKey ? 'WORKING (API Key Active)' : 'NOT WORKING (Settings mein Gemini Key daalein)' },
       { name: '2. Nano Banana Painter Engine', ok: !!nbKey, msg: nbKey ? 'WORKING (Key: ' + nbKey.slice(0, 6) + '...)' : 'NOT WORKING (Nano Banana Key missing)' },
-      { name: '3. Face Identity Lock Memory', ok: faceSaved, msg: faceSaved ? 'WORKING (Face Locked in Brain)' : 'STANDBY (Photo attach karke Lock tap karein)' },
-      { name: '4. Native Android CORS Bridge', ok: nativeBridgeOk, msg: nativeBridgeOk ? 'WORKING (Zero-CORS Native Upload)' : 'FALLBACK MODE (Web Upload Active)' },
-      { name: '5. ElevenLabs & 3D Voice Studio', ok: true, msg: 'WORKING (Adam/Jessica Untouched)' },
+      { name: '3. Google Brain Face-Lock Memory', ok: faceSaved, msg: faceSaved ? 'WORKING (Face Locked in Memory)' : 'STANDBY (Photo attach karke Lock tap karein)' },
+      { name: '4. ElevenLabs Voice Engine', ok: !!elevenKey, msg: elevenKey ? 'WORKING (Adam/Jessica Active)' : 'FALLBACK (Browser/Android TTS Active)' },
+      { name: '5. Native Android CORS Bridge', ok: nativeBridgeOk, msg: nativeBridgeOk ? 'WORKING (Zero-CORS Native Upload)' : 'WEB MODE (Fallback Uploader)' },
       { name: '6. Auto-Crash & Promise Healer', ok: true, msg: 'WORKING (Auto-Healed: ' + window.SaahinEngineRegistry.healedCount + ')' },
-      { name: '7. Network & Internet Monitor', ok: navigator.onLine, msg: navigator.onLine ? 'WORKING (Connected)' : 'NOT WORKING (No Internet)' },
-      { name: '8. Live Self-Upgrade Hot-Patch Engine', ok: true, msg: localStorage.getItem('saahin_live_hot_patch') ? 'WORKING (Custom Patch Active)' : 'WORKING (Ready for Patches)' }
+      { name: '7. Internet & Network Guard', ok: navigator.onLine, msg: navigator.onLine ? 'WORKING (Online)' : 'NOT WORKING (Offline)' },
+      { name: '8. Live Self-Upgrade Engine', ok: true, msg: localStorage.getItem('saahin_live_hot_patch') ? 'WORKING (Custom Patch Running)' : 'WORKING (Ready)' }
     ];
 
     const listEl = document.getElementById('saahinEngineList');
@@ -1372,58 +1359,46 @@ initApp();
     if (modal) modal.style.display = 'flex';
   };
 
-  function checkTriggerShowEngines(rawText) {
-    const val = (rawText || '').trim().toLowerCase();
-    return val === 'show me engines' || val === 'show engines' || val === 'engines status' || val === 'engine status';
+  // 2. Hook sendMessage() directly so typing OR speaking "show me engines" opens diagnostics
+  function hookSendMessage() {
+    if (typeof window.sendMessage === 'function' && !window._v7SendHooked) {
+      window._v7SendHooked = true;
+      const origSend = window.sendMessage;
+      window.sendMessage = async function(fromVoice) {
+        const inp = document.getElementById('msgInput');
+        const txt = (inp?.value || '').trim().toLowerCase();
+        if (txt === 'show me engines' || txt === 'show engines' || txt === 'engines status' || txt === 'engine status' || txt === 'engines dikhao') {
+          if (inp) inp.value = '';
+          window.showSaahinEnginesDashboard();
+          return;
+        }
+        return origSend.apply(this, arguments);
+      };
+    }
   }
+  hookSendMessage();
+  setTimeout(hookSendMessage, 500);
 
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Enter' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
-      if (checkTriggerShowEngines(e.target.value)) {
-        e.preventDefault(); e.stopPropagation(); e.target.value = '';
-        window.showSaahinEnginesDashboard();
-      }
-    }
-  }, true);
+  // 3. PS5 / Apple TV 180-deg 3D Carousel (Auto-updates whenever options load/sync!)
+  function renderPS5CarouselForSelect(sel, titleText) {
+    if (!sel || sel.options.length === 0) return;
 
-  document.addEventListener('click', function(e) {
-    const btn = e.target.closest('button');
-    if (!btn) return;
-    const inp = document.querySelector('#userInput, #chatInput, textarea, input[type="text"]');
-    if (inp && checkTriggerShowEngines(inp.value)) {
-      e.preventDefault(); e.stopPropagation(); inp.value = '';
-      window.showSaahinEnginesDashboard();
-    }
-  }, true);
-
-  window.testSaahinVoiceSample = function(voiceLabel) {
-    const sampleText = 'Namaste Aasim! Main Saahin AI hoon, meri ' + voiceLabel + ' voice bilkul ready hai.';
-    try {
-      if (typeof speakResponse === 'function') return speakResponse(sampleText);
-      if (window.AndroidBridge && typeof AndroidBridge.speakText === 'function') return AndroidBridge.speakText(sampleText);
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(sampleText);
-        u.lang = 'hi-IN';
-        window.speechSynthesis.speak(u);
-      }
-    } catch (_) {}
-  };
-
-  function upgradeSelectTo3DStudio(sel) {
-    if (!sel || sel.dataset.v6Carousel === '1') return;
-    sel.dataset.v6Carousel = '1';
+    const sig = Array.from(sel.options).map(o => o.value + ':' + o.text).join('|');
+    if (sel.dataset.v7Sig === sig) return;
+    sel.dataset.v7Sig = sig;
     sel.style.display = 'none';
 
-    const isVoiceBox = (sel.id || '').toLowerCase().includes('voice') ||
-      Array.from(sel.options).some(o => o.text.includes('ElevenLabs') || o.text.includes('Jessica') || o.text.includes('Adam'));
+    const oldWrap = sel.parentElement.querySelector('.saahin-3d-studio[data-for="' + sel.id + '"]');
+    if (oldWrap) oldWrap.remove();
 
+    const isVoice = sel.id === 'voicePresetSelect';
     const studio = document.createElement('div');
     studio.className = 'saahin-3d-studio';
+    studio.dataset.for = sel.id;
     studio.innerHTML =
       '<div class="saahin-3d-header">' +
-        '<div class="saahin-3d-title">' + (isVoiceBox ? 'SELECT SAAHIN AI VOICE' : '3D STUDIO SELECTOR') + '</div>' +
-        '<div class="saahin-3d-sub">Swipe with 3D cinematic depth • 180° Flip</div>' +
+        '<div class="saahin-3d-title">' + titleText + '</div>' +
+        '<div class="saahin-3d-sub">Swipe with 3D depth • Selected Highlighted • Others 180° Flipped</div>' +
       '</div>';
 
     const track = document.createElement('div');
@@ -1431,7 +1406,7 @@ initApp();
     const options = Array.from(sel.options);
     const cards = [];
 
-    function selectIndex(idx, smoothScroll) {
+    function activateCard(idx, smoothScroll) {
       sel.selectedIndex = idx;
       sel.dispatchEvent(new Event('change', { bubbles: true }));
       cards.forEach((c, i) => {
@@ -1442,34 +1417,34 @@ initApp();
           c.classList.remove('active');
         }
       });
-      const status = studio.querySelector('.saahin-3d-status');
-      if (status && options[idx]) status.textContent = (idx + 1) + '/' + options.length + ' • ' + options[idx].text.split('(')[0].trim();
+      const st = studio.querySelector('.saahin-3d-status');
+      if (st && options[idx]) st.textContent = (idx + 1) + ' / ' + options.length + ' • ' + options[idx].text.split('(')[0].trim();
     }
 
     options.forEach((opt, idx) => {
-      const raw = opt.text || ('Voice ' + (idx + 1));
-      const title = raw.split('(')[0].trim();
-      const subtitle = raw.includes('(') ? '(' + raw.split('(').slice(1).join('(') : 'HD Neural Profile';
+      const raw = opt.text || ('Option ' + (idx + 1));
+      const mainTitle = raw.split('(')[0].trim();
+      const subTag = raw.includes('(') ? '(' + raw.split('(').slice(1).join('(') : 'Neural Profile';
 
       const card = document.createElement('div');
       card.className = 'saahin-3d-card' + (idx === sel.selectedIndex ? ' active' : '');
       card.innerHTML =
-        '<div class="card-back-face">↻ ' + title + '<span style="font-size:9px;opacity:0.75;margin-top:4px;">180° Tap to Flip</span></div>' +
+        '<div class="card-back-face">↻ ' + mainTitle + '<span style="font-size:9px;opacity:0.75;margin-top:4px;">180° Tap to Select</span></div>' +
         '<div class="card-front-face">' +
           '<div class="saahin-wave"><span></span><span></span><span></span><span></span><span></span></div>' +
-          '<div class="saahin-v-name">' + title + '</div>' +
-          '<div class="saahin-v-tag">' + subtitle + '</div>' +
-          (isVoiceBox ? '<button type="button" class="saahin-test-btn">🔊 Test Voice</button>' : '') +
+          '<div class="saahin-v-name">' + mainTitle + '</div>' +
+          '<div class="saahin-v-tag">' + subTag + '</div>' +
+          (isVoice ? '<button type="button" class="saahin-test-btn">🔊 Test Voice</button>' : '') +
         '</div>';
 
       card.addEventListener('click', (e) => {
         if (e.target.closest('.saahin-test-btn')) {
           e.stopPropagation();
-          selectIndex(idx, true);
-          window.testSaahinVoiceSample(title);
+          activateCard(idx, true);
+          if (typeof testVoiceNow === 'function') testVoiceNow();
           return;
         }
-        selectIndex(idx, true);
+        activateCard(idx, true);
       });
 
       track.appendChild(card);
@@ -1483,55 +1458,78 @@ initApp();
       '<span class="saahin-3d-status"></span>' +
       '<button type="button" class="saahin-3d-navbtn">Next ▶</button>';
 
-    const navBtns = controls.querySelectorAll('.saahin-3d-navbtn');
-    navBtns[0].addEventListener('click', () => selectIndex((sel.selectedIndex - 1 + options.length) % options.length, true));
-    navBtns[1].addEventListener('click', () => selectIndex((sel.selectedIndex + 1) % options.length, true));
+    const btns = controls.querySelectorAll('.saahin-3d-navbtn');
+    btns[0].addEventListener('click', () => activateCard((sel.selectedIndex - 1 + options.length) % options.length, true));
+    btns[1].addEventListener('click', () => activateCard((sel.selectedIndex + 1) % options.length, true));
 
     studio.appendChild(track);
     studio.appendChild(controls);
-    sel.insertAdjacentElement('afterend', studio);
-    selectIndex(Math.max(sel.selectedIndex, 0), false);
+
+    if (isVoice && sel.parentElement.classList.contains('row-flex')) {
+      sel.parentElement.insertAdjacentElement('afterend', studio);
+    } else {
+      sel.insertAdjacentElement('afterend', studio);
+    }
+    activateCard(Math.max(sel.selectedIndex, 0), false);
   }
 
-  function mountUniversalSettings() {
-    document.querySelectorAll('select').forEach(sel => {
-      if (sel.id !== 'videoFontStyleSelect') upgradeSelectTo3DStudio(sel);
-    });
+  // 4. Mount inside #settingsModal .modal-body directly!
+  function mountInsideSettingsModal() {
+    const voiceSel = document.getElementById('voicePresetSelect');
+    if (voiceSel) renderPS5CarouselForSelect(voiceSel, 'SELECT SAAHIN AI VOICE');
 
-    const drawer = document.querySelector('#settingsDrawer, .drawer, .sidebar, [id*="setting" i], [class*="drawer" i]') ||
-                   document.querySelector('input[type="password"]')?.closest('div[class]');
-    if (!drawer) return;
+    const langSel = document.getElementById('langSelect');
+    if (langSel) renderPS5CarouselForSelect(langSel, 'SELECT PREFERRED LANGUAGE');
 
-    if (!document.getElementById('saahinV6MasterPanel')) {
-      const panel = document.createElement('div');
-      panel.id = 'saahinV6MasterPanel';
-      panel.style.cssText = 'margin:12px 0;padding:12px;border-radius:14px;background:var(--bg-card,#111827);border:1.5px solid var(--accent,#38bdf8);';
-      panel.innerHTML =
-        '<div style="font-size:13px;font-weight:900;color:var(--accent,#38bdf8);margin-bottom:8px;">⚡ SAAHIN V6 STUDIO & ENGINES</div>' +
-        '<button type="button" class="drawer-btn" style="width:100%;margin-bottom:10px;justify-content:space-between;" onclick="showSaahinEnginesDashboard()">' +
-          '<span>🛡️ Check Live 8 Engines Status</span><span style="color:#34d399;font-weight:800;">8/8 ON</span>' +
-        '</button>' +
-        '<label class="field-label" style="color:var(--accent,#38bdf8);font-weight:800;">Nano Banana API Key</label>' +
-        '<div class="pass-wrap" style="margin-bottom:8px;">' +
-          '<input type="password" id="nanoBananaKeyInput" placeholder="31f8b55442b7111f61941e1bf245d412">' +
-          '<button type="button" class="eye-btn" onclick="togglePass(\'nanoBananaKeyInput\')">👁️</button>' +
-        '</div>' +
-        '<button type="button" class="drawer-btn" style="width:100%;margin-bottom:10px;justify-content:space-between;" onclick="memorizeFaceInSaahinBrain()">' +
-          '<span id="faceBrainStatus">' + (localStorage.getItem('saahin_brain_face_blueprint') ? '🧠 Face Locked in Brain (Update)' : '🧠 Save Attached Photo in Face Memory') + '</span>' +
-          '<span style="color:var(--accent,#38bdf8);">Lock</span>' +
-        '</button>' +
-        '<div style="font-size:12px;font-weight:800;color:var(--accent,#38bdf8);margin-bottom:4px;">⚡ Live Self-Upgrade & Hot-Patch Studio</div>' +
-        '<textarea id="hotPatchCodeInput" class="std-inp" rows="3" placeholder="// Paste live JS upgrade here..."></textarea>' +
-        '<div style="display:flex;gap:8px;margin-top:6px;">' +
-          '<button type="button" class="drawer-btn" style="flex:1;justify-content:center;" onclick="applyLiveHotPatch()"><span style="color:var(--accent,#38bdf8);">Apply Upgrade</span></button>' +
-          '<button type="button" class="drawer-btn" style="width:85px;justify-content:center;" onclick="resetLiveHotPatch()"><span style="color:#f43f5e;">Reset</span></button>' +
+    const modalBody = document.querySelector('#settingsModal .modal-body');
+    if (!modalBody) return;
+
+    // A. Inject Nano Banana API Key & Face Lock inside Card 1 (right after ElevenLabs API Key)
+    const elevenInp = document.getElementById('elevenKeyInput');
+    if (elevenInp && !document.getElementById('nanoBananaKeyInput')) {
+      const elevenBlock = elevenInp.closest('.pass-wrap').parentElement;
+      const nbBlock = document.createElement('div');
+      nbBlock.innerHTML =
+        '<div class="fade-line"></div>' +
+        '<div>' +
+          '<label class="field-label" style="color:var(--accent);font-weight:800;">Nano Banana API Key (Image Engine)</label>' +
+          '<div class="pass-wrap">' +
+            '<input type="password" id="nanoBananaKeyInput" placeholder="31f8b55442b7111f61941e1bf245d412">' +
+            '<button type="button" class="eye-btn" onclick="togglePass(\'nanoBananaKeyInput\')">' +
+              '<svg class="ico" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
+            '</button>' +
+          '</div>' +
+          '<button type="button" class="drawer-btn" style="margin-top:8px;" onclick="memorizeFaceInSaahinBrain()">' +
+            '<span id="faceBrainStatus">' + (localStorage.getItem('saahin_brain_face_blueprint') ? '🧠 Face Memory Locked in Brain (Tap to Update)' : '🧠 Save Attached Photo in Saahin Face Memory') + '</span>' +
+            '<span style="color:var(--accent)">Lock</span>' +
+          '</button>' +
         '</div>';
-
-      drawer.appendChild(panel);
+      elevenBlock.insertAdjacentElement('afterend', nbBlock);
 
       const nbInput = document.getElementById('nanoBananaKeyInput');
       nbInput.value = localStorage.getItem('saahin_nanobanana_key') || '31f8b55442b7111f61941e1bf245d412';
       nbInput.addEventListener('input', () => localStorage.setItem('saahin_nanobanana_key', nbInput.value.trim()));
+    }
+
+    // B. Inject Live Self-Upgrade & 8-Engines Card inside .modal-body
+    if (!document.getElementById('saahinV7UpgradeCard')) {
+      const upCard = document.createElement('div');
+      upCard.id = 'saahinV7UpgradeCard';
+      upCard.className = 'pro-card';
+      upCard.style.marginTop = '12px';
+      upCard.innerHTML =
+        '<div class="card-title" style="color:var(--accent);">⚡ 4. Live Self-Upgrade & 8-Engine Diagnostics</div>' +
+        '<button type="button" class="drawer-btn" style="margin-bottom:8px;" onclick="showSaahinEnginesDashboard()">' +
+          '<span>🛡️ Check Live 8 Engines Status</span>' +
+          '<span style="color:#34d399;font-weight:800;">8/8 ON</span>' +
+        '</button>' +
+        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">Bina APK rebuild kiye live JavaScript self-upgrade paste karein:</div>' +
+        '<textarea id="hotPatchCodeInput" class="std-inp" rows="3" placeholder="// Paste live JS upgrade here..."></textarea>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;">' +
+          '<button type="button" class="drawer-btn" style="flex:1;justify-content:center;" onclick="applyLiveHotPatch()"><span style="color:var(--accent);">Apply Upgrade</span></button>' +
+          '<button type="button" class="drawer-btn" style="width:85px;justify-content:center;" onclick="resetLiveHotPatch()"><span style="color:#f43f5e;">Reset</span></button>' +
+        '</div>';
+      modalBody.appendChild(upCard);
 
       const savedPatch = localStorage.getItem('saahin_live_hot_patch') || '';
       if (savedPatch) document.getElementById('hotPatchCodeInput').value = savedPatch;
@@ -1556,8 +1554,11 @@ initApp();
   const bootPatch = localStorage.getItem('saahin_live_hot_patch');
   if (bootPatch) { try { new Function(bootPatch)(); } catch (_) {} }
 
-  setInterval(mountUniversalSettings, 1500);
-  mountUniversalSettings();
+  // Observe voicePresetSelect dynamically so whenever voices load, PS5 3D carousel updates immediately
+  const observer = new MutationObserver(() => mountInsideSettingsModal());
+  observer.observe(document.body, { childList: true, subtree: true });
+  mountInsideSettingsModal();
+  setInterval(mountInsideSettingsModal, 1000);
 })();
 </script>
 
